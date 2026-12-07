@@ -393,7 +393,7 @@ function minuteries_(){
       <button data-arret="${i}" aria-label="Arrêter la minuterie">${icone('x')}</button></div>`;
   }).join('');
 }
-setInterval(minuteries_, 1000);
+setInterval(minuteries_, 1000);   
 $('minuteries').addEventListener('click', e => { const b = e.target.closest('[data-arret]'); if (b){ MINUTERIES.splice(b.dataset.arret, 1); minuteries_(); } });
 
 /* Micro : on appuie une fois et on parle. L'assistant détecte tout seul la fin
@@ -478,4 +478,5 @@ async function chargerMeteo(){
 document.querySelectorAll('[data-ico]').forEach(el => el.outerHTML = icone(el.dataset.ico));
 meteo(); previsions(); horloge(); tout(); chargerMeteo();
 setInterval(horloge, 30000);
+setInterval(chargerMeteo, 900000);   
 }
