@@ -169,10 +169,12 @@ footer{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wr
   .col,.card{min-height:0}
   .grow{flex:1}
 }
-@media (max-width:1099px){.fc{display:none}}
+@media (min-width:701px) and (max-width:1099px){.fc{display:none}}
 /* CELLULAIRE : en-tête compact, une seule section à l'écran, barre d'onglets en bas (comme une appli) */
 .barre{display:none}
 @media (max-width:700px){
+  .meteo{flex-wrap:wrap;gap:14px 24px}
+  .fc{gap:16px;width:100%;justify-content:space-between} 
   header{grid-template-columns:1fr auto;gap:10px 16px;padding:16px 18px}
   .heure{font-size:56px;letter-spacing:-2px}
   .date{font-size:16px;margin-top:4px}
