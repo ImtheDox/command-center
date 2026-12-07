@@ -453,12 +453,23 @@ function texteDepuisMeteo(code){
    
 /* Vraie météo : on demande à Open-Meteo la météo de Montmagny. */
 async function chargerMeteo(){
-  const url = 'https://api.open-meteo.com/v1/forecast?latitude=46.98&longitude=-70.55&current=temperature_2m,weather_code,is_day&timezone=America/Toronto';
+  const url = 'https://api.open-meteo.com/v1/forecast?latitude=46.98&longitude=-70.55&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=6&timezone=America/Toronto';
   const reponse = await fetch(url);        // on pose la question à Internet
   const donnees = await reponse.json();    // on lit la réponse (le JSON)
   METEO.t = Math.round(donnees.current.temperature_2m);
   METEO.icone = iconeDepuisMeteo(donnees.current.weather_code, donnees.current.is_day === 1);
   METEO.txt = texteDepuisMeteo(donnees.current.weather_code); 
+    // Prévisions : la case 0 de chaque liste, c'est aujourd'hui, alors on commence à 1
+  const jours = donnees.daily;
+  PREVISIONS.length = 0;                 // on vide la liste fictive
+  for (let i = 1; i <= 5; i++){          // on répète pour i = 1, 2, 3, 4, 5
+    PREVISIONS.push({                    // on ajoute une journée à la liste
+      i: iconeDepuisMeteo(jours.weather_code[i], true),
+      max: Math.round(jours.temperature_2m_max[i]),
+      min: Math.round(jours.temperature_2m_min[i])
+    });
+  }
+  previsions();                          // on redessine les 5 jours   
   meteo();                                 // on redessine le haut de l'écran
 }
 /* =====================================================================
