@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test du relais</title>
+<style>
+body{margin:0;background:#0e0f13;color:#f1f1f3;font:17px/1.5 system-ui,sans-serif}
+main{max-width:680px;margin:0 auto;padding:32px 20px}
+button{font:inherit;border:0;border-radius:12px;padding:14px 20px;background:#a9d4f5;color:#111;font-weight:600;cursor:pointer;margin:4px 0}
+li{margin:6px 0} .err{color:#ff8a8a}
+</style>
+<script src="https://accounts.google.com/gsi/client" async></script>
+</head>
+<body>
+<main>
+<h1>Test du relais</h1>
+<p>1. Connecte-toi : ton badge va dans le coffre du relais. 2. Demande tes listes : c'est le relais qui va les chercher chez Google.</p>
+<button id="connexion">1. Se connecter avec Google</button><br>
+<button id="listes">2. Lire mes listes par le relais</button>
+<div id="resultat"></div>
+</main>
+<script>
+const CLIENT_ID = '745343769678-2r13i8sepndlf4hpgc1ihj52nj26qem3.apps.googleusercontent.com';
+const RELAIS = 'https://relais.mikaeldostie.workers.dev';
+const PERMISSIONS = 'openid email https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/tasks';
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dire = (html, err) => $('resultat').innerHTML = `<p class="${err ? 'err' : ''}">${html}</p>`;
+
+// Parler au relais avec la clé de session gardée dans cet appareil.
+async function relais(chemin, options = {}){
+  const rep = await fetch(RELAIS + chemin, {...options, headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + (localStorage.getItem('cc-session') || '')}});
+  const donnees = await rep.json();
+  if (!rep.ok) throw new Error(donnees.erreur || rep.status);
+  return donnees;
+}
+
+$('connexion').addEventListener('click', () => {
+  // « Code client » : Google donne un code à usage unique que le relais échange contre le badge permanent.
+  google.accounts.oauth2.initCodeClient({
+    client_id: CLIENT_ID, scope: PERMISSIONS, ux_mode: 'popup',
+    callback: async r => {
+      if (!r.code) return dire('Connexion refusée.', true);
+      try {
+        const {session, personne} = await relais('/connecter', {method: 'POST', body: JSON.stringify({code: r.code})});
+        localStorage.setItem('cc-session', session);
+        dire(`✅ Connecté comme <b>${esc(personne)}</b>. Ton badge est dans le coffre.`);
+      } catch (e) { dire('Erreur : ' + esc(e.message), true); }
+    }
+  }).requestCode();
+});
+
+$('listes').addEventListener('click', async () => {
+  try {
+    const {personne, connectes} = await relais('/moi');
+    const listes = await relais(`/api/${personne}/tasks/v1/users/@me/lists`);
+    $('resultat').innerHTML = `<p>Tu es <b>${esc(personne)}</b>. Connectés au relais : ${connectes.map(esc).join(', ')}</p><ul>` +
+      (listes.items || []).map(l => `<li>${esc(l.title)}</li>`).join('') + '</ul><p>🎉 Le relais fonctionne!</p>';
+  } catch (e) { dire('Erreur : ' + esc(e.message), true); }
+});
+</script>
+</body>
+</html>

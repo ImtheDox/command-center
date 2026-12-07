@@ -1,0 +1,150 @@
+/* =====================================================================
+   RELAIS DU COMMAND CENTER (Cloudflare Worker)
+
+   Son rôle : garder les « badges » Google de chaque membre de la famille
+   dans un coffre (KV), et aller chercher l'agenda et les tâches à leur
+   place quand l'appli le demande. Les badges ne sortent JAMAIS d'ici.
+
+   Ce fichier ne contient AUCUN secret : il peut être public sur GitHub.
+   Les secrets sont rangés dans Cloudflare (Settings > Variables and Secrets) :
+     GOOGLE_CLIENT_ID      l'ID client (texte)
+     GOOGLE_CLIENT_SECRET  le code secret (type « Secret »)
+     FAMILLE               qui a le droit d'entrer, ex. {"mik":"a@gmail.com","caro":"b@gmail.com","hugo":"c@gmail.com"}
+   Et le coffre : un espace KV relié sous le nom BADGES.
+
+   Les portes du relais :
+     POST /connecter                 une personne se connecte une fois avec Google
+     GET  /moi                       qui suis-je, et qui est déjà connecté?
+     ...  /api/<personne>/<chemin>   l'appli parle à Google au nom de <personne>
+   ===================================================================== */
+
+// Les seuls endroits chez Google où le relais accepte d'aller.
+const GOOGLE = {
+  'calendar/v3/': 'https://www.googleapis.com/calendar/v3/',
+  'tasks/v1/':    'https://tasks.googleapis.com/tasks/v1/'
+};
+// Le seul site qui a le droit de parler au relais : ton appli.
+const ORIGINE = 'https://imthedox.github.io';
+const UN_AN = 365 * 24 * 3600;
+
+export default {
+  async fetch(req, env){
+    if (req.method === 'OPTIONS') return cors(new Response(null, {status: 204}));
+    const url = new URL(req.url);
+    try {
+      if (url.pathname === '/') return cors(json({ok: true, message: 'Relais du command center'}));
+      if (url.pathname === '/connecter' && req.method === 'POST') return cors(await connecter(req, env));
+
+      // Toutes les autres portes demandent d'être déjà connecté.
+      const moi = await verifierSession(req, env);
+      if (!moi) return cors(json({erreur: 'Pas connecté'}, 401));
+
+      if (url.pathname === '/moi') return cors(json({personne: moi, connectes: await connectes(env)}));
+      const m = url.pathname.match(/^\/api\/(\w+)\/(.*)$/);
+      if (m) return cors(await relayer(req, env, m[1], m[2] + url.search));
+      return cors(json({erreur: 'Introuvable'}, 404));
+    } catch (e) {
+      return cors(json({erreur: e.message}, e.statut || 500));
+    }
+  }
+};
+
+/* ---------- La famille ---------- */
+function famille(env){ return JSON.parse(env.FAMILLE); }            // {mik: 'courriel', ...}
+function personneDe(env, courriel){
+  const f = famille(env);
+  return Object.keys(f).find(p => f[p].toLowerCase() === String(courriel).toLowerCase());
+}
+async function connectes(env){
+  const f = famille(env), liste = [];
+  for (const p of Object.keys(f)) if (await env.BADGES.get('badge:' + p)) liste.push(p);
+  return liste;
+}
+
+/* ---------- Se connecter (une seule fois par personne) ----------
+   L'appli reçoit un « code » de Google et nous l'envoie. On l'échange
+   contre le badge permanent (refresh token), qu'on range dans le coffre.
+   On redonne à l'appareil une « clé de session » à lui. */
+async function connecter(req, env){
+  const {code} = await req.json();
+  const rep = await demanderJeton(env, {code, grant_type: 'authorization_code', redirect_uri: 'postmessage'});
+  const courriel = lireIdToken(rep.id_token).email;
+  const personne = personneDe(env, courriel);
+  if (!personne) throw erreur(`Le compte ${courriel} ne fait pas partie de la famille.`, 403);
+
+  if (rep.refresh_token) await env.BADGES.put('badge:' + personne, rep.refresh_token);
+  else if (!(await env.BADGES.get('badge:' + personne)))
+    throw erreur('Google n’a pas donné de badge permanent. Retire l’accès sur myaccount.google.com/permissions et reconnecte-toi.', 400);
+  await garderAcces(env, personne, rep);
+
+  const session = crypto.randomUUID() + crypto.randomUUID();
+  await env.BADGES.put('session:' + session, personne, {expirationTtl: UN_AN});
+  return json({session, personne});
+}
+
+async function verifierSession(req, env){
+  const cle = (req.headers.get('Authorization') || '').replace('Bearer ', '');
+  return cle ? env.BADGES.get('session:' + cle) : null;
+}
+
+/* ---------- Les badges d'accès ----------
+   Un badge d'accès dure 1 heure. Quand il est expiré, on en redemande
+   un nouveau à Google avec le badge permanent. */
+async function acces(env, personne){
+  const enMemoire = await env.BADGES.get('acces:' + personne);
+  if (enMemoire) return enMemoire;
+  const permanent = await env.BADGES.get('badge:' + personne);
+  if (!permanent) throw erreur(`${personne} n’est pas encore connecté.`, 409);
+  try {
+    const rep = await demanderJeton(env, {refresh_token: permanent, grant_type: 'refresh_token'});
+    return garderAcces(env, personne, rep);
+  } catch (e) {
+    if (/invalid_grant/.test(e.message)) await env.BADGES.delete('badge:' + personne);   // accès retiré
+    throw e;
+  }
+}
+async function garderAcces(env, personne, rep){
+  await env.BADGES.put('acces:' + personne, rep.access_token, {expirationTtl: Math.max(60, rep.expires_in - 120)});
+  return rep.access_token;
+}
+async function demanderJeton(env, champs){
+  const rep = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: new URLSearchParams({client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, ...champs})
+  });
+  const donnees = await rep.json();
+  if (!rep.ok) throw erreur('Google : ' + (donnees.error || rep.status), 502);
+  return donnees;
+}
+// L'id_token arrive directement de Google (connexion chiffrée) : on lit juste le courriel dedans.
+function lireIdToken(idToken){
+  const morceau = idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+  return JSON.parse(atob(morceau));
+}
+
+/* ---------- Relayer une demande vers Google ---------- */
+async function relayer(req, env, personne, chemin){
+  if (!famille(env)[personne]) throw erreur('Personne inconnue', 404);
+  const base = Object.keys(GOOGLE).find(k => chemin.startsWith(k));
+  if (!base) throw erreur('Chemin non permis', 403);
+  const rep = await fetch(GOOGLE[base] + chemin.slice(base.length), {
+    method: req.method,
+    headers: {Authorization: 'Bearer ' + await acces(env, personne), 'Content-Type': 'application/json'},
+    body: ['GET', 'HEAD'].includes(req.method) ? undefined : await req.text()
+  });
+  return new Response(rep.body, {status: rep.status, headers: {'Content-Type': rep.headers.get('Content-Type') || 'application/json'}});
+}
+
+/* ---------- Petits outils ---------- */
+function json(objet, statut = 200){
+  return new Response(JSON.stringify(objet), {status: statut, headers: {'Content-Type': 'application/json; charset=utf-8'}});
+}
+function cors(rep){
+  rep.headers.set('Access-Control-Allow-Origin', ORIGINE);
+  rep.headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  rep.headers.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
+  rep.headers.set('Vary', 'Origin');
+  return rep;
+}
+function erreur(message, statut){ const e = new Error(message); e.statut = statut; return e; }
