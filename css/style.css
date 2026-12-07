@@ -1,0 +1,212 @@
+/* VOICE  : calme, épuré, lisible de loin ; rien qui clignote (important pour Hugo).
+   IDEA   : une feuille blanche de la maison : beaucoup d'air, de gros chiffres, une couleur par personne.
+   PICTURE: un en-tête bleu nuit avec une grande heure ; seule l'icône météo change.
+   COLOUR : thème sombre en permanence ; bleu (Mikaël), rose (Caroline), orange (Hugo).
+   TYPE   : Outfit pour l'heure et les grands chiffres ; Inter pour le texte (chiffres très nets).
+   LAYOUT : tablette paysage 1280x800 (principal) : en-tête + 3 colonnes ; en portrait 800x1280 :
+            2 colonnes en haut, 1 rangée en bas. Tout tient dans l'écran, sans défiler. */
+
+/* ---------- 1. Couleurs et polices (tout est ici) ---------- */
+:root{
+  color-scheme: dark;   /* thème sombre en permanence */
+  --titre:"Outfit",system-ui,sans-serif; --texte:"Inter",system-ui,sans-serif;
+  --bg:#0e0f13; --card:#181a20; --ink:#f1f1f3; --muted:#a3a7b0; --line:#2d313b; --soft:#22252d;
+  --ciel:linear-gradient(120deg,#22374a,#13161c); --acc:#a9d4f5;   /* en-tête et couleur d'accent : fixes */
+  /* Une couleur par SECTION : on la retrouve sur le titre et dans la barre du cellulaire */
+  --s-agenda:#4fc3c7; --s-taches:#5fc48a; --s-epicerie:#f2c94c; --s-commissions:#b48cf2; --s-prix:#ff8a8a;
+  --mik:#4b8ff0; --con:#d6487e; --hugo:#ee8a1c; --or:#e3a21a;
+}
+
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.4 var(--texte);overflow-x:clip;transition:background .5s,color .5s}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.i .f{fill:currentColor;stroke:none}
+
+/* ---------- 3. En-tête ---------- */
+header{background:var(--ciel);display:grid;grid-template-columns:auto 1fr auto;gap:40px;align-items:center;padding:22px 32px;transition:background .5s}
+.heure{font:300 104px/0.9 var(--titre);letter-spacing:-3px;font-variant-numeric:tabular-nums}
+.date{font-size:21px;color:var(--muted);margin-top:8px}
+.meteo{display:flex;align-items:center;gap:36px;justify-self:center}
+.now{display:flex;align-items:center;gap:14px}
+.now .i{width:64px;height:64px;stroke-width:1.4;color:var(--acc)}
+.now b{font:300 64px/1 var(--titre)}
+.now small{display:block;font-size:15px;color:var(--muted)}
+.fc{display:flex;gap:22px}
+.fc div{text-align:center;font-size:14px;color:var(--muted)}
+.fc .i{display:block;width:26px;height:26px;margin:6px auto;color:var(--ink)}
+.fc b{display:block;font:500 17px var(--titre);color:var(--ink)}
+.micwrap{position:relative;display:grid;justify-items:center;gap:6px;font-size:14px;color:var(--muted)}
+.mic{width:84px;height:84px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;transition:transform .15s}
+.mic .i{width:34px;height:34px}
+.mic.on{background:#e5484d;color:#fff;box-shadow:0 0 0 10px rgba(229,72,77,.18)}
+.bubble{position:absolute;right:100px;top:0;width:320px;background:var(--card);border-radius:18px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:16px;color:var(--ink);display:none;z-index:5}
+.bubble.show{display:block}
+.bubble small{display:block;color:var(--muted);font-size:13px;margin-top:4px}
+
+/* ---------- 4. Cartes ---------- */
+main{display:grid;grid-template-columns:1fr 1.25fr;grid-template-rows:minmax(0,1fr) auto;gap:18px;padding:20px 32px 12px}
+.col{display:flex;flex-direction:column;gap:18px}
+/* La rangée du bas : des TUILES compactes. Une carte placée ici ne montre que son titre et son nombre ;
+   on la touche pour l'ouvrir en plein écran. */
+.tuiles{grid-column:1/-1;flex-direction:row}
+.tuiles>.card{flex:1;cursor:pointer}
+.nb{display:none;margin-left:auto;font:500 16px var(--texte);color:var(--muted)}
+@media (min-width:701px){   /* sur cellulaire, chaque section s'affiche au complet */
+  .tuiles>.card:not(.plein)>:not(h2):not(.poignee){display:none}
+  .tuiles>.card:not(.plein) h2{margin:0}
+  .tuiles>.card:not(.plein) .nb{display:block}
+  .tuiles>.card:not(.plein) h2 em{display:none}
+  .plein .prixcorps{display:grid;grid-template-columns:1fr 1.4fr;gap:32px;align-items:start}
+}
+.card{position:relative;background:var(--card);border-radius:22px;padding:18px 20px;display:flex;flex-direction:column;min-height:0}
+.card h2{margin:0 0 14px;font:600 19px var(--titre);color:var(--ink);display:flex;align-items:center;gap:10px}
+/* Le petit carré de couleur avec l'icône : on reconnaît la section d'un coup d'œil */
+.card h2>.i{width:34px;height:34px;padding:7px;border-radius:10px;color:#111;background:var(--s);stroke-width:2.2}
+[data-carte=agenda]{--s:var(--s-agenda)} [data-carte=taches]{--s:var(--s-taches)}
+[data-carte=epicerie]{--s:var(--s-epicerie)} [data-carte=commissions]{--s:var(--s-commissions)} [data-carte=prix]{--s:var(--s-prix)}
+.card{border-top:3px solid var(--s)}
+.card h2 em{margin-left:auto;font-style:normal;font-size:13px}
+.scroll{overflow:auto;min-height:0}
+ul{list-style:none;margin:0;padding:0}
+
+/* Agenda */
+.day{font-size:13px;color:var(--muted);margin:4px 0 6px;font-weight:600}
+.ev{display:grid;grid-template-columns:62px 1fr;gap:12px;padding:9px 10px;margin-bottom:6px;border-radius:12px;border-left:5px solid var(--c);background:color-mix(in srgb,var(--c) 9%,transparent)}
+.ev.proch{background:color-mix(in srgb,var(--c) 24%,transparent)}
+.ev .tag{display:inline-block;margin-bottom:3px;padding:1px 8px;border-radius:99px;background:var(--ink);color:var(--bg);font-size:12px;font-weight:700}
+.ev b{font:500 19px var(--titre);font-variant-numeric:tabular-nums}
+.ev .ti{display:flex;align-items:center;gap:8px;font-weight:600}
+.ev .su{font-size:14px;color:var(--muted)}
+.ev.past{opacity:.4}
+
+/* Onglets des tâches */
+.tabs{display:flex;gap:6px;background:var(--soft);border-radius:14px;padding:4px;margin-bottom:10px}
+.tabs button{flex:1;padding:0 6px;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:0;border-radius:11px;background:none;font-weight:600;font-size:16px}
+.tabs button i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--c)}
+.tabs button span{font:500 14px var(--titre);color:var(--muted)}
+.tabs button[aria-selected=true]{background:color-mix(in srgb,var(--c) 32%,#2a2d36);box-shadow:inset 0 -3px 0 var(--c)}
+
+/* Lignes cochables (tâches, épicerie, commissions) */
+.item{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:6px 0;background:none;border:0;border-bottom:1px solid var(--line);text-align:left}
+.cb{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid #6b707c;display:grid;place-items:center;color:#fff}
+.cb .i{width:16px;height:16px;stroke-width:3;visibility:hidden}
+.item.done .cb{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.item.done .cb .i{visibility:visible}
+.item.done .lbl{color:var(--muted);text-decoration:line-through}
+.where{display:block;font-size:14px;color:var(--muted)}
+.tuile{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c)}
+.gain{margin-left:auto;flex:none;font:500 15px var(--titre);color:var(--or);display:flex;align-items:center;gap:4px}
+.gain .i{width:16px;height:16px}
+/* Onglet d'Hugo : plus gros, plus facile */
+.gros .item{min-height:64px;font-size:19px}
+.gros .tuile{width:50px;height:50px;border-radius:14px}
+.gros .tuile .i{width:28px;height:28px}
+.add{display:flex;gap:8px;margin-top:10px}
+.add input{flex:1;min-height:44px;font-size:16px;padding:0 14px;border:0;border-radius:12px;background:var(--soft)}
+.add button{width:44px;border:0;border-radius:12px;background:var(--ink);color:var(--card);display:grid;place-items:center}
+.note{font-size:13px;color:var(--muted);margin:10px 0 0}
+
+
+
+
+/* Plein écran : on touche le titre d'une section */
+.card h2{cursor:pointer;min-height:32px}
+.retour{display:none;margin-left:auto;border:0;border-radius:12px;background:var(--soft);color:var(--ink);min-height:44px;padding:0 16px;align-items:center;gap:6px;font-size:15px;font-weight:600}
+.card h2 em + .retour{margin-left:14px}
+.plein{position:fixed!important;inset:16px;z-index:30;padding:26px 32px;box-shadow:0 0 0 100vmax rgba(0,0,0,.6)}
+.plein h2{font-size:20px;cursor:default}
+.plein .retour{display:flex}
+.plein .item,.plein .ev{font-size:20px}
+.plein .ev b{font-size:24px}
+/* Prix et banque d'Hugo */
+.solde{display:flex;align-items:center;gap:12px}
+.solde .i{width:40px;height:40px;color:var(--or)}
+.solde b{font:300 56px/1 var(--titre)}
+.solde span{color:var(--muted);font-size:15px}
+.bar{height:10px;border-radius:99px;background:var(--soft);overflow:hidden;margin:12px 0 0}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--or)}
+.prix{display:flex;align-items:center;gap:12px;min-height:60px;border-bottom:1px solid var(--line)}
+.prix .lbl{flex:1}
+.prix .gain{margin-left:0}
+.prix.loin{opacity:.55}
+.echanger{min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:700}
+.echanger:disabled{background:var(--soft);color:var(--muted)}
+.echanger.conf{background:var(--or);color:#111}
+.hist{display:flex;justify-content:space-between;font-size:15px;padding:4px 0}
+.hist span{color:var(--muted)}
+#ajoutPrix input[type=number]{flex:0 0 110px}
+/* Pied de page */
+footer{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;padding:0 32px 14px;font-size:13px;color:var(--muted)}
+/* Minuteries */
+.minuteries{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);display:flex;gap:10px;z-index:10}
+.timer{display:flex;align-items:center;gap:12px;background:#2a2d36;border-radius:18px;padding:10px 10px 10px 16px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.timer>.i{width:26px;height:26px;color:var(--acc)}
+.timer b{display:block;font:400 30px/1 var(--titre);font-variant-numeric:tabular-nums}
+.timer small{color:var(--muted);font-size:13px}
+.timer button{width:44px;height:44px;border:0;border-radius:12px;background:var(--soft);display:grid;place-items:center}
+.timer.fini{background:var(--acc);color:#111}
+.timer.fini small{color:#111}
+/* Mode « Déplacer les sections » */
+.edit{border:0;border-radius:12px;background:var(--card);color:var(--muted);min-height:40px;padding:0 14px;display:flex;align-items:center;gap:8px;font-size:13px}
+.edit .i{width:16px;height:16px}
+.edit[aria-pressed=true]{background:var(--acc);color:#111}
+.poignee{display:none;position:absolute;inset:0;z-index:3;border:2px dashed var(--acc);border-radius:22px;background:rgba(14,15,19,.55);color:var(--ink);place-items:center;font-weight:600;cursor:grab;touch-action:none}
+.poignee .i{width:30px;height:30px;margin:0 auto 6px}
+.edition .poignee{display:grid}
+.edition .col{min-height:120px;border-radius:24px;outline:2px dashed var(--line);outline-offset:6px}
+.place{border:2px dashed var(--acc);border-radius:22px;flex:none}
+.vole{position:fixed!important;z-index:20;pointer-events:none;opacity:.9;box-shadow:0 20px 40px rgba(0,0,0,.5)}
+.pop{position:fixed;font:600 22px var(--titre);color:var(--or);pointer-events:none;animation:pop 1s forwards}
+@keyframes pop{to{transform:translateY(-40px);opacity:0}}
+
+/* ---------- 5. Mise en page selon l'écran ---------- */
+@media (min-width:1100px) and (min-height:700px){
+  body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  main{flex:1;min-height:0}
+  .col,.card{min-height:0}
+  .grow{flex:1}
+}
+@media (max-width:1099px){.fc{display:none}}
+/* CELLULAIRE : en-tête compact, une seule section à l'écran, barre d'onglets en bas (comme une appli) */
+.barre{display:none}
+@media (max-width:700px){
+  header{grid-template-columns:1fr auto;gap:10px 16px;padding:16px 18px}
+  .heure{font-size:56px;letter-spacing:-2px}
+  .date{font-size:16px;margin-top:4px}
+  .meteo{grid-column:1/-1;grid-row:2;justify-self:start}
+  .now .i{width:40px;height:40px}
+  .now b{font-size:38px}
+  .mic{width:64px;height:64px}
+  main{display:block;padding:14px 14px 100px}
+  .col{display:contents}
+  .card{margin-bottom:14px}
+  .card:not(.vue){display:none}
+  .card .scroll{overflow:visible}
+  .gros .item{min-height:60px}
+  footer{display:none}
+  .minuteries{bottom:96px}
+  .bubble{right:0;top:76px;width:min(320px,85vw)}
+  .echanger{padding:0 10px;font-size:15px}
+  .barre{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:15;background:#15171c;border-top:1px solid var(--line);padding:8px 6px calc(8px + env(safe-area-inset-bottom))}
+  .barre button{position:relative;border:0;background:none;display:grid;justify-items:center;gap:4px;min-height:60px;font-size:12px;color:var(--muted)}
+  .barre .i{width:40px;height:32px;padding:5px 9px;border-radius:99px;stroke-width:2.2}
+  .barre button[aria-current=true]{color:var(--ink);font-weight:700}
+  .barre button[aria-current=true] .i{background:var(--s);color:#111}
+  .barre b{position:absolute;top:0;left:calc(50% + 10px);min-width:20px;padding:0 5px;border-radius:99px;background:var(--s);color:#111;font-size:12px;line-height:20px}
+}
+/* Tablette en PORTRAIT (ex. Pixel Tablet tournée : 800 x 1280) :
+   en-tête sur 2 lignes, Agenda et Tâches côte à côte, les tuiles en bas. */
+@media (orientation:portrait) and (min-width:700px){
+  body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  header{grid-template-columns:1fr auto;gap:18px 24px;padding:24px 28px}
+  .meteo{grid-column:1/-1;grid-row:2;justify-self:stretch;justify-content:space-between}
+  .fc{display:flex}
+  main{flex:1;min-height:0;grid-template-columns:1fr 1fr;padding:18px 28px 12px}
+  .col,.card{min-height:0}
+  .grow{flex:1}
+  footer{padding:0 28px 14px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Command center familial</title>
+
+<!-- Ce qui rend l'appli « installable » : la fiche d'identité (manifest) et les icônes -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#13161c">
+<link rel="icon" type="image/png" sizes="32x32" href="icones/favicon-32.png">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+
+<!-- Les polices (Outfit pour les gros chiffres, Inter pour le texte) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<!-- Le look : couleurs, tailles, mise en page -->
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ======= EN-TÊTE : heure, météo, micro ======= -->
+<header>
+  <div><div class="heure" id="heure">--:--</div><div class="date" id="date"></div></div>
+  <div class="meteo">
+    <div class="now"><span id="nowIcon"></span><div><b id="nowT"></b><small id="nowTxt"></small></div></div>
+    <div class="fc" id="previsions" aria-label="Prévisions"></div>
+  </div>
+  <div class="micwrap">
+    <div class="bubble" id="bulle" role="status" aria-live="polite"></div>
+    <button class="mic" id="micro" aria-label="Appuyer pour parler à l'assistant" aria-pressed="false"><span data-ico="micro"></span></button>
+    Parler
+  </div>
+</header>
+
+<!-- ======= TABLEAU PRINCIPAL ======= -->
+<main>
+  <!-- Colonne 1 (grande) : agenda (agendas personnels seulement ; les bacs y sont déjà) -->
+  <section class="col">
+    <div class="card grow" data-carte="agenda">
+      <h2><span data-ico="agenda"></span>Agenda</h2>
+      <div class="tabs" role="tablist" id="tabsAgenda"></div>
+      <div class="scroll" id="agenda"></div>
+    </div>
+  </section>
+
+  <!-- Colonne 2 (grande) : toutes les tâches (ordinaires + ménagères), une liste par personne -->
+  <section class="col">
+    <div class="card grow" data-carte="taches">
+      <h2><span data-ico="coche"></span>Tâches<em class="gain" id="total"></em></h2>
+      <div class="tabs" role="tablist" id="tabsTaches"></div>
+      <div class="scroll"><ul id="listeTaches"></ul></div>
+      <form class="add" data-form="taches"><input placeholder="Nouvelle tâche" aria-label="Nouvelle tâche"><button aria-label="Ajouter"><span data-ico="plus"></span></button></form>
+    </div>
+  </section>
+
+  <!-- Rangée du bas : épicerie, prix et commissions en TUILES (on les touche pour les ouvrir) -->
+  <section class="col tuiles">
+    <div class="card grow" data-carte="epicerie">
+      <h2><span data-ico="panier"></span>Épicerie</h2>
+      <div class="scroll"><ul id="listeEpicerie"></ul></div>
+      <form class="add" data-form="epicerie"><input placeholder="Ajouter un aliment" aria-label="Ajouter un aliment"><button aria-label="Ajouter"><span data-ico="plus"></span></button></form>
+    </div>
+    <div class="card grow" data-carte="prix">
+      <h2><span data-ico="cadeau"></span>Prix</h2>
+      <div class="scroll prixcorps">
+        <div><div id="banque"></div><div id="historique" style="margin-top:16px"></div></div>
+        <div>
+          <ul id="listePrix"></ul>
+          <form class="add" id="ajoutPrix"><input id="prixNom" placeholder="Nouveau prix" aria-label="Nouveau prix"><input id="prixCout" type="number" min="1" inputmode="numeric" placeholder="Étoiles" aria-label="Nombre d'étoiles"><button aria-label="Ajouter"><span data-ico="plus"></span></button></form>
+        </div>
+      </div>
+    </div>
+    <div class="card grow" data-carte="commissions">
+      <h2><span data-ico="auto"></span>Commissions</h2>
+      <div class="scroll"><ul id="listeCommissions"></ul></div>
+      <form class="add" data-form="commissions"><input placeholder="Nouvelle commission" aria-label="Nouvelle commission"><button aria-label="Ajouter"><span data-ico="plus"></span></button></form>
+    </div>
+  </section>
+
+</main>
+
+<!-- Cellulaire seulement : barre d'onglets en bas, une section à la fois -->
+<nav class="barre" id="barre" aria-label="Sections"></nav>
+
+
+<!-- Minuteries lancées par la voix -->
+<div class="minuteries" id="minuteries" aria-live="polite"></div>
+
+<footer>
+  <span style="margin-right:auto">Version de départ : les données sont encore fictives.</span>
+  <button class="edit" id="disposition" aria-pressed="false"><span data-ico="deplacer"></span>Déplacer les sections</button>
+</footer>
+
+<!-- Le cerveau : tout ce qui bouge -->
+<script src="js/app.js"></script>
+
+<!-- Le « service worker » : garde une copie de l'appli pour qu'elle ouvre vite, même sans Internet -->
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>

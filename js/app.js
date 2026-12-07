@@ -1,0 +1,442 @@
+{
+/* =====================================================================
+   1. LES ICÔNES
+   Des icônes simples en traits (format SVG 24 x 24). Chaque icône est
+   une liste de formes : on peut en ajouter facilement.
+   ===================================================================== */
+const ICONES = {
+  soleil:   '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  nuage:    '<path d="M7 18h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.2 11 3.5 3.5 0 0 0 7 18z"/>',
+  pluie:    '<path d="M7 14h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.2 7 3.5 3.5 0 0 0 7 14z"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/>',
+  neige:    '<path d="M7 14h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.2 7 3.5 3.5 0 0 0 7 14z"/><circle class="f" cx="8" cy="18" r="1"/><circle class="f" cx="12" cy="20.5" r="1"/><circle class="f" cx="16" cy="18" r="1"/>',
+  lune:     '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  auto:     '<path d="M5 16v-4l2-5h10l2 5v4zM3 16h18"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/>',
+  agenda:   '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  coche:    '<path d="M5 12.5l4.5 4.5L19 7"/>',
+  panier:   '<path d="M4 10h16l-1.6 9.2a2 2 0 0 1-2 1.8H7.6a2 2 0 0 1-2-1.8zM8 10l3-6M16 10l-3-6"/>',
+  poubelle: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  micro:    '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  piece:    '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/>',
+  plus:     '<path d="M12 5v14M5 12h14"/>',
+  deplacer: '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
+  minuterie:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/>',
+  x:        '<path d="M6 6l12 12M18 6L6 18"/>',
+  retour:   '<path d="M15 5l-7 7 7 7"/>',
+  cell:     '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>',
+  telephone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  facture:  '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  dent:     '<path d="M7 3C4.5 3 3 5 3 7.5c0 3 1.5 4 2 7 .4 3 1 6.5 2.5 6.5S9.5 16 12 16s3 5 4.5 5 2.1-3.5 2.5-6.5c.5-3 2-4 2-7C21 5 19.5 3 17 3c-2 0-3 1-5 1S9 3 7 3z"/>',
+  nage:     '<circle cx="15" cy="5.5" r="2"/><path d="M2 13c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5M2 18c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5"/>',
+  sapin:    '<path d="M12 2l5 7h-3l4 6h-4l3 5H7l3-5H6l4-6H7zM12 20v2"/>',
+  musique:  '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  ampoule:  '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
+  cadeau:   '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M12 8v13M12 8C10.5 4 6.5 3.5 6.5 6S10 8 12 8c2 0 5.5-.5 5.5-2S13.5 4 12 8z"/>',
+  etoile:   '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  // Tâches ménagères : des dessins très simples, faciles à reconnaître pour Hugo
+  bol:      '<path d="M3 11h18a9 7 0 0 1-18 0z"/><circle class="f" cx="9" cy="8" r="1.2"/><circle class="f" cx="13" cy="7" r="1.2"/><circle class="f" cx="15.5" cy="9" r="1.2"/>',
+  lit:      '<path d="M3 19V6M3 14h18v5M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="2"/>',
+  livre:    '<path d="M12 6.5C10 5 7 4.5 4 5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 6.5V20.5"/>',
+  sac:      '<path d="M6 10a6 6 0 0 1 12 0v9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM9.5 4.5V3h5v1.5M9 14h6v4H9z"/>',
+  assiette: '<path d="M6 3v7a2 2 0 0 0 4 0V3M8 12v9M17 3c-2.5 2-2.5 7 0 9v9"/>',
+  douche:   '<path d="M4 21V8a4 4 0 0 1 8 0M8.5 8h7"/><path d="M10 12v.5M14 12v.5M12 15v.5M16 15v.5M10 18v.5M14 18v.5"/>',
+  linge:    '<path d="M8 3L3 6l2 4 3-1v12h8V9l3 1 2-4-5-3a4 4 0 0 1-8 0z"/>',
+  balai:    '<path d="M15 3l-3 9M7 12h8l2 9H5zM9.5 16v5M13 16v5"/>',
+  maison:   '<path d="M3 11l9-7 9 7M5 10v10h14V10"/>'
+};
+// Fabrique le SVG d'une icône à partir de son nom.
+const icone = nom => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONES[nom]}</svg>`;
+
+/* CHAQUE tâche a une icône. Si on n'en choisit pas (ex. une tâche ajoutée par Gemini),
+   on la devine avec des mots-clés. On peut en ajouter autant qu'on veut ici. */
+const MOTS_CLES = [
+  [/appel|téléphon/i, 'telephone'], [/payer|compte|facture/i, 'facture'], [/dentiste|dent/i, 'dent'],
+  [/natation|piscine|nag/i, 'nage'], [/sapin|noël/i, 'sapin'], [/piano|musique|guitare/i, 'musique'],
+  [/lire|lecture|livre|devoir/i, 'livre'], [/\blit\b/i, 'lit'], [/table|vaisselle|souper/i, 'assiette'],
+  [/linge|lavage/i, 'linge'], [/balai|aspirateur|ménage/i, 'balai'], [/douche|bain/i, 'douche'],
+  [/chat|chien|nourrir/i, 'bol'], [/sac|école/i, 'sac'], [/ampoule|lumière/i, 'ampoule'],
+  [/poubelle|bac|recycl/i, 'poubelle'], [/gouttière|maison|réparer/i, 'maison'],
+  [/garage|auto|pneu/i, 'auto'], [/épicerie|acheter/i, 'panier'], [/pyjama|dodo|coucher/i, 'lune']
+];
+const iconePour = tache => tache.ico || (MOTS_CLES.find(([re]) => re.test(tache.t)) || [, 'coche'])[1];
+
+/* =====================================================================
+   2. LES DONNÉES (fictives). Plus tard, elles viendront des API Google
+   et d'Open-Meteo. Seulement cette section changera.
+   ===================================================================== */
+const PERSONNES = {
+  mik:  {nom:'Mik',      couleur:'var(--mik)'},   // noms courts : plus lisibles sur cellulaire
+  con:  {nom:'Caro',     couleur:'var(--con)'},
+  hugo: {nom:'Hugo',     couleur:'var(--hugo)'}
+};
+/* La « banque » d'Hugo. Le nom de la monnaie est ici : change-le et tout l'écran suit. */
+const MONNAIE = {nom:'étoiles', ico:'etoile'};
+let banque = 23;
+/* Les PRIX qu'Hugo peut échanger contre ses étoiles (liste à faire avec Hugo et Caroline). */
+const PRIX = [
+  {t:'Sac de jujubes', cout:10}, {t:'Sac de chips', cout:10}, {t:'Une Hot Wheels', cout:25},
+  {t:'Soirée resto sur le divan', cout:40}, {t:'Sortie de son choix', cout:60}
+];
+const ECHANGES = [];   // l'historique : ce qu'Hugo a déjà échangé
+// Seulement les agendas personnels : l'agenda pro de Mikaël reste à part.
+const CALENDRIERS = {mik:PERSONNES.mik, con:PERSONNES.con, hugo:PERSONNES.hugo};
+const EVENEMENTS = [
+  {jour:0, h:'9:30',  fin:'10:30', titre:'Hockey',                       cal:'hugo', lieu:'Aréna de Montmagny'},
+  {jour:0, h:'12:00', fin:'14:00', titre:'Dîner chez grand-maman',       cal:'con'},
+  {jour:0, h:'15:30', fin:'16:30', titre:'Épicerie de la semaine',       cal:'con'},
+  {jour:0, h:'19:00', fin:'19:30', titre:'Bain et lecture',              cal:'hugo'},
+  {jour:1, h:'7:45',  fin:'8:00',  titre:'Autobus d’école',         cal:'hugo'},
+  {jour:1, h:'16:00', fin:'17:00', titre:'Rendez-vous chez le dentiste', cal:'con'},
+  {jour:1, h:'17:30', fin:'18:30', titre:'Yoga',                         cal:'con'},
+  {jour:1, h:'19:00', fin:'20:00', titre:'Garage : changer les pneus',   cal:'mik'}
+];
+/* Toutes les tâches, une liste par personne.
+   Chaque tâche a une icône (ico) ; sans ico, elle est devinée (voir MOTS_CLES).
+   Seules les tâches d'Hugo donnent des étoiles (etoiles: combien). */
+const TACHES = {
+  mik:  [{t:'Appeler le garage', ico:'telephone'}, {t:'Payer le compte d’Hydro', ico:'facture', fait:true},
+         {t:'Laver la douche', ico:'douche'}, {t:'Plier le linge', ico:'linge'},
+         {t:'Nettoyer les gouttières', ico:'maison'}],
+  con:  [{t:'Prendre rendez-vous chez le dentiste', ico:'dent'}, {t:'Inscrire Hugo à la natation', ico:'nage'},
+         {t:'Passer le balai', ico:'balai'}, {t:'Choisir le sapin de Noël', ico:'sapin'}],
+  hugo: [{t:'Nourrir le chat', ico:'bol', etoiles:2}, {t:'Faire mon lit', ico:'lit', etoiles:1},
+         {t:'Lire 15 minutes', ico:'livre', etoiles:2}, {t:'Faire mon sac d’école', ico:'sac', etoiles:1},
+         {t:'Mettre la table', ico:'assiette', etoiles:2}, {t:'Mettre mon pyjama', ico:'lune', etoiles:1, fait:true}]
+};
+const EPICERIE = [{t:'Pommes'}, {t:'Pain tranché'}, {t:'Fromage en grains'}, {t:'Céréales', fait:true}, {t:'Bananes'}];
+const COMMISSIONS = [
+  {t:'Ramasser la prescription', ou:'Pharmacie'},
+  {t:'Acheter des ampoules', ou:'Quincaillerie'},
+  {t:'Retourner le colis', ou:'Bureau de poste'}
+];
+// Météo fictive par thème (la vraie viendra d'Open-Meteo pour Montmagny).
+const METEO = {t:-7, txt:'Neige légère', icone:'neige'};
+const PREVISIONS = [{i:'neige',max:-4,min:-12},{i:'nuage',max:-6,min:-14},{i:'soleil',max:-8,min:-17},{i:'soleil',max:-3,min:-10},{i:'pluie',max:2,min:-3}];
+// Ce que « l'assistant » comprend quand on parle (simulé).
+const PHRASES = [
+  // Une minuterie : elle apparaît en bas de l'écran et sonne à la fin.
+  {dit:'Mets une minuterie de 10 minutes pour les pâtes', minuterie:{min:10, nom:'Pâtes'}, ok:'Minuterie de 10 minutes lancée.'},
+  // Une simple question : Gemini répond, sans rien changer aux listes.
+  {dit:'Combien de tasses dans un litre?', reponse:'Un litre, c\u2019est environ 4 tasses.'},
+  {dit:'Ajoute du lait à l’épicerie', liste:EPICERIE, item:{t:'Lait'}, ok:'Lait ajouté à l’épicerie.'},
+  {dit:'Rappelle-moi d’aller chez le nettoyeur', liste:COMMISSIONS, item:{t:'Chercher les vestons', ou:'Nettoyeur'}, ok:'Ajouté aux commissions.'},
+  {dit:'Ajoute « pratiquer le piano » pour Hugo', liste:TACHES.hugo, item:{t:'Pratiquer le piano', ico:'musique', etoiles:2}, ok:'Ajouté aux tâches d’Hugo.', onglet:'hugo'},
+  // Changer une tâche de personne : pas de bouton, on le demande à Gemini.
+  {dit:'Cette semaine, c’est Hugo qui passe le balai', deplacer:{t:'Passer le balai', de:'con', vers:'hugo', etoiles:3}, ok:'« Passer le balai » est maintenant dans les tâches d’Hugo.', onglet:'hugo'}
+];
+/* Dans la vraie version, Gemini recevra une liste d'« outils » (function calling)
+   qu'il peut appeler selon ce qu'on dit :
+     ajouterTache(personne, texte, etoiles?)   ajouterEpicerie(texte)
+     ajouterCommission(texte, lieu?)          deplacerTache(texte, dePersonne, versPersonne)
+     demarrerMinuterie(minutes, nom?)         chronometre(), etc. : tout ce qu'on code!
+   Pour une simple question (« combien de tasses dans un litre? »), Gemini répond
+   directement, sans outil.
+   C'est notre code qui fait ensuite l'appel à Google Tasks. */
+
+/* Pour la vraie version : Open-Meteo donne un « weather_code » (codes WMO)
+   et « is_day ». Cette fonction choisit l'icône à afficher. */
+function iconeDepuisMeteo(code, estJour){
+  if (code <= 1) return estJour ? 'soleil' : 'lune';
+  if ([71,73,75,77,85,86].includes(code)) return 'neige';
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95) return 'pluie';
+  return 'nuage';
+}
+
+/* =====================================================================
+   3. AFFICHAGE DE CHAQUE SECTION
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let ongletTaches = 'hugo', ongletAgenda = 'tous';
+
+function horloge(){
+  const d = new Date();
+  $('heure').textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+  const txt = d.toLocaleDateString('fr-CA', {weekday:'long', day:'numeric', month:'long'});
+  $('date').textContent = txt.charAt(0).toUpperCase() + txt.slice(1);
+}
+function meteo(){
+  $('nowIcon').innerHTML = icone(METEO.icone);
+  $('nowT').textContent = METEO.t + '°';
+  $('nowTxt').textContent = METEO.txt + ' · Montmagny';
+}
+function previsions(){
+  const d = new Date();
+  $('previsions').innerHTML = PREVISIONS.map((p,i) => {
+    const j = new Date(d.getFullYear(), d.getMonth(), d.getDate()+i+1);
+    return `<div>${j.toLocaleDateString('fr-CA',{weekday:'short'}).replace('.','')}${icone(p.i)}<b>${p.max}°</b>${p.min}°</div>`;
+  }).join('');
+}
+function agenda(){
+  const now = new Date(), min = now.getHours()*60 + now.getMinutes();
+  const enMin = h => { const [a,b] = h.split(':'); return +a*60 + +b; };
+  // Onglets : « Tous », puis un par personne (comme pour les tâches)
+  const onglets = [['tous', {nom:'Tous', couleur:'var(--muted)'}], ...Object.entries(PERSONNES)];
+  $('tabsAgenda').innerHTML = onglets.map(([id,p]) =>
+    `<button role="tab" data-agenda="${id}" aria-selected="${id===ongletAgenda}" style="--c:${p.couleur}">${id==='tous'?'':'<i></i>'}${p.nom}</button>`).join('');
+  const visibles = EVENEMENTS.filter(e => ongletAgenda === 'tous' || e.cal === ongletAgenda);
+  const prochain = visibles.find(e => e.jour > 0 || enMin(e.fin) >= min);
+  $('agenda').innerHTML = ['Aujourd’hui', 'Demain'].map((nom, j) => {
+    const duJour = visibles.filter(e => e.jour === j);
+    return `<div class="day">${nom}</div>` + (duJour.length ? '' : '<div class="ev" style="--c:var(--line)"><span></span><span class="su">Rien de prévu</span></div>') +
+    duJour.map(e => {
+      const passe = j === 0 && enMin(e.fin) < min, cal = CALENDRIERS[e.cal];
+      const proch = e === prochain;          // l'événement qui s'en vient : bien visible
+      return `<div class="ev ${passe?'past':''} ${proch?'proch':''}" style="--c:${cal.couleur}"><b>${e.h}</b><div>
+        ${proch?'<span class="tag">Prochain</span>':''}<div class="ti">${esc(e.titre)}</div><div class="su">${cal.nom}${e.lieu?' · '+esc(e.lieu):''}</div></div></div>`;
+    }).join('');
+  }).join('');
+}
+// Une ligne cochable, réutilisée par les tâches, l'épicerie et les commissions.
+function ligne(x, i, liste, couleur){
+  return `<li><button class="item ${x.fait?'done':''}" data-i="${i}" data-l="${liste}">
+    <span class="cb">${icone('coche')}</span>
+    ${liste === 'taches' ? `<span class="tuile" style="--c:${couleur}">${icone(iconePour(x))}</span>` : ''}
+    <span><span class="lbl">${esc(x.t)}</span>${x.ou?`<span class="where">${esc(x.ou)}</span>`:''}</span>
+    ${x.etoiles ? `<span class="gain">+${x.etoiles}${icone(MONNAIE.ico)}</span>` : ''}</button></li>`;
+}
+function taches(){
+  $('tabsTaches').innerHTML = Object.entries(PERSONNES).map(([id,p]) =>
+    `<button role="tab" data-id="${id}" aria-selected="${id===ongletTaches}" style="--c:${p.couleur}"><i></i>${p.nom}<span>${TACHES[id].filter(x => !x.fait).length}</span></button>`).join('');
+  // La banque d'Hugo, visible dans son onglet
+  $('total').innerHTML = ongletTaches === 'hugo' ? `${icone(MONNAIE.ico)}${banque} ${MONNAIE.nom}` : '';
+  $('listeTaches').className = ongletTaches === 'hugo' ? 'gros' : '';   // plus gros pour Hugo
+  $('listeTaches').innerHTML = TACHES[ongletTaches].map((x,i) => ligne(x, i, 'taches', PERSONNES[ongletTaches].couleur)).join('');
+}
+// Les prix : la banque d'Hugo en gros, puis chaque prix avec son coût.
+let aConfirmer = null;   // on touche « Échanger » une fois, puis « Confirmer »
+function prix(){
+  const prochain = PRIX.filter(p => p.cout > banque).sort((a,b) => a.cout - b.cout)[0];
+  $('banque').innerHTML = `<div class="solde">${icone(MONNAIE.ico)}<b>${banque}</b><span>${MONNAIE.nom} dans la banque d'Hugo</span></div>
+    ${prochain ? `<div class="bar"><i style="width:${Math.min(100, banque / prochain.cout * 100)}%"></i></div>
+    <p class="note">Encore ${prochain.cout - banque} ${MONNAIE.nom} pour : ${esc(prochain.t)}</p>` : ''}`;
+  $('listePrix').innerHTML = PRIX.map((p, i) => {
+    const ok = banque >= p.cout, conf = aConfirmer === i;
+    return `<li class="prix ${ok?'':'loin'}"><span class="tuile" style="--c:var(--s-prix)">${icone('cadeau')}</span>
+      <span class="lbl">${esc(p.t)}</span><span class="gain">${p.cout}${icone(MONNAIE.ico)}</span>
+      <button class="echanger ${conf?'conf':''}" data-prix="${i}" ${ok?'':'disabled'}>${conf ? 'Confirmer' : 'Échanger'}</button></li>`;
+  }).join('');
+  $('historique').innerHTML = ECHANGES.length ? '<div class="day">Déjà échangé</div>' +
+    ECHANGES.slice(-5).reverse().map(x => `<div class="hist">${esc(x.t)} <span>${x.date}</span></div>`).join('') : '';
+}
+function epicerie(){ $('listeEpicerie').innerHTML = EPICERIE.map((x,i) => ligne(x,i,'epicerie')).join(''); }
+function commissions(){ $('listeCommissions').innerHTML = COMMISSIONS.map((x,i) => ligne(x,i,'commissions')).join(''); }
+function tout(){ agenda(); taches(); epicerie(); commissions(); prix(); barre(); }
+
+/* =====================================================================
+   4. INTERACTIONS (toucher l'écran)
+   ===================================================================== */
+const LISTES = {taches: () => TACHES[ongletTaches], epicerie: () => EPICERIE, commissions: () => COMMISSIONS};
+document.addEventListener('click', e => {
+  const ta = e.target.closest('[data-agenda]');
+  if (ta){ ongletAgenda = ta.dataset.agenda; agenda(); return; }
+  const tab = e.target.closest('#tabsTaches button');
+  if (tab){ ongletTaches = tab.dataset.id; taches(); return; }
+  const it = e.target.closest('.item');
+  if (it){
+    const x = LISTES[it.dataset.l]()[it.dataset.i]; x.fait = !x.fait;
+    // Une tâche d'Hugo donne (ou reprend, si on décoche) ses étoiles.
+    if (x.etoiles){
+      banque += x.fait ? x.etoiles : -x.etoiles;
+      if (x.fait) bulleDePieces(it, x.etoiles);
+    }
+    tout();
+  }
+});
+// Échanger un prix : 1er toucher = « Confirmer », 2e toucher = on retire les étoiles.
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-prix]');
+  if (!b) return;
+  const i = +b.dataset.prix, p = PRIX[i];
+  if (aConfirmer !== i){ aConfirmer = i; prix(); return; }
+  aConfirmer = null;
+  if (banque >= p.cout){
+    banque -= p.cout;
+    ECHANGES.push({t:p.t, date:new Date().toLocaleDateString('fr-CA', {day:'numeric', month:'long'})});
+  }
+  tout();
+});
+// Petit « +2 » qui monte quand Hugo gagne des étoiles.
+function bulleDePieces(el, n){
+  const r = el.getBoundingClientRect(), pop = document.createElement('div');
+  pop.className = 'pop'; pop.textContent = '+' + n;
+  pop.style.left = (r.right - 50) + 'px'; pop.style.top = r.top + 'px';
+  document.body.append(pop); setTimeout(() => pop.remove(), 1000);
+}
+// Déplace une tâche de la liste d'une personne à celle d'une autre.
+function deplacerTache({t, de, vers}){
+  const i = TACHES[de].findIndex(x => x.t === t && !x.fait);
+  if (i < 0) return;
+  const [tache] = TACHES[de].splice(i, 1);
+  if (vers === 'hugo' && arguments[0].etoiles) tache.etoiles = arguments[0].etoiles;   // pour Hugo, elle rapporte des étoiles
+  TACHES[vers].push(tache);
+}
+$('ajoutPrix').addEventListener('submit', e => {
+  e.preventDefault();
+  const nom = $('prixNom').value.trim(), cout = parseInt($('prixCout').value, 10);
+  if (!nom || !(cout > 0)) return;
+  PRIX.push({t:nom, cout}); PRIX.sort((a,b) => a.cout - b.cout);
+  $('prixNom').value = ''; $('prixCout').value = ''; tout();
+});
+document.querySelectorAll('form.add[data-form]').forEach(f => f.addEventListener('submit', e => {
+  e.preventDefault();
+  const champ = f.querySelector('input'), t = champ.value.trim();
+  if (!t) return;
+  LISTES[f.dataset.form]().push({t}); champ.value = ''; tout();
+}));
+
+/* Cellulaire : la barre du bas choisit la section affichée. */
+const SECTIONS = [
+  {id:'agenda', nom:'Agenda', ico:'agenda', compte: () => EVENEMENTS.filter(e => e.jour === 0).length},
+  {id:'taches', nom:'Tâches', ico:'coche', compte: () => TACHES[ongletTaches].filter(x => !x.fait).length},
+  {id:'epicerie', nom:'Épicerie', ico:'panier', compte: () => EPICERIE.filter(x => !x.fait).length},
+  {id:'commissions', nom:'Commissions', ico:'auto', compte: () => COMMISSIONS.filter(x => !x.fait).length},
+  {id:'prix', nom:'Prix', ico:'cadeau', compte: () => banque}
+];
+let vue = 'agenda';
+function barre(){
+  $('barre').innerHTML = SECTIONS.map(x => `<button data-vue="${x.id}" style="--s:var(--s-${x.id})" aria-current="${x.id===vue}">
+    ${icone(x.ico)}${x.nom}<b>${x.compte()}</b></button>`).join('');
+  document.querySelectorAll('[data-carte]').forEach(c => c.classList.toggle('vue', c.dataset.carte === vue));
+  // Le nombre affiché sur les tuiles (ex. « 5 articles »)
+  const mots = {agenda:'aujourd\u2019hui', taches:'à faire', epicerie:'articles', commissions:'à faire', prix: MONNAIE.nom + ' pour Hugo'};
+  SECTIONS.forEach(x => document.querySelectorAll(`[data-nb="${x.id}"]`).forEach(el => el.textContent = `${x.compte()} ${mots[x.id]}`));
+}
+$('barre').addEventListener('click', e => { const b = e.target.closest('[data-vue]'); if (b){ vue = b.dataset.vue; barre(); scrollTo(0, 0); } });
+
+
+/* Plein écran : toucher le titre d'une section l'agrandit ; « Retour » la remet à sa place. */
+let pleinEcran = null;
+function ouvrir(carte){ if (document.body.classList.contains('edition')) return; fermer(); carte.classList.add('plein'); pleinEcran = carte; }
+function fermer(){ if (pleinEcran) pleinEcran.classList.remove('plein'); pleinEcran = null; }
+document.querySelectorAll('[data-carte] > h2').forEach(h2 => {
+  h2.setAttribute('role', 'button'); h2.tabIndex = 0;
+  h2.insertAdjacentHTML('beforeend', `<span class="nb" data-nb="${h2.parentElement.dataset.carte}"></span>`);
+  h2.insertAdjacentHTML('beforeend', `<button class="retour" aria-label="Retour">${icone('retour')}Retour</button>`);
+  h2.addEventListener('click', e => {
+    e.stopPropagation();
+    if (e.target.closest('.retour')) fermer(); else ouvrir(h2.parentElement);
+  });
+  h2.addEventListener('keydown', e => { if (e.key === 'Enter') ouvrir(h2.parentElement); });
+});
+document.querySelector('main').addEventListener('click', e => {
+  const carte = e.target.closest('.tuiles > .card:not(.plein)');
+  if (carte && !e.target.closest('.poignee') && innerWidth > 700) ouvrir(carte);
+});
+addEventListener('keydown', e => { if (e.key === 'Escape') fermer(); });
+
+/* Déplacer les sections : on active le mode, puis on glisse une carte
+   avec le doigt vers une autre place ou une autre colonne.
+   L'ordre est gardé dans la tablette (localStorage). */
+const CLE = 'cc-disposition-2';
+function sauverDisposition(){
+  const cols = [...document.querySelectorAll('main .col')].map(c => [...c.querySelectorAll('[data-carte]')].map(x => x.dataset.carte));
+  try { localStorage.setItem(CLE, JSON.stringify(cols)); } catch (e) {}
+}
+function chargerDisposition(){
+  let cols; try { cols = JSON.parse(localStorage.getItem(CLE)); } catch (e) {}
+  if (!Array.isArray(cols)) return;
+  const colonnes = document.querySelectorAll('main .col');
+  cols.forEach((ids, i) => ids.forEach(id => { const c = document.querySelector(`[data-carte="${id}"]`); if (c && colonnes[i]) colonnes[i].append(c); }));
+}
+document.querySelectorAll('[data-carte]').forEach(carte => {
+  const p = document.createElement('div');
+  p.className = 'poignee'; p.innerHTML = `<div>${icone('deplacer')}Glisser</div>`;
+  carte.append(p);
+  p.addEventListener('pointerdown', e => glisser(e, carte));
+});
+$('disposition').addEventListener('click', e => {
+  const actif = document.body.classList.toggle('edition');
+  e.currentTarget.setAttribute('aria-pressed', actif);
+  e.currentTarget.lastChild.textContent = actif ? 'Terminé' : 'Déplacer les sections';
+});
+function glisser(e, carte){
+  e.preventDefault();
+  const r = carte.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+  const place = document.createElement('div');            // l'endroit où la carte va atterrir
+  place.className = 'place'; place.style.height = r.height + 'px'; place.style.minWidth = '120px';
+  carte.before(place);
+  carte.classList.add('vole'); Object.assign(carte.style, {width: r.width + 'px', height: r.height + 'px'});
+  const bouger = ev => {
+    carte.style.left = (ev.clientX - dx) + 'px'; carte.style.top = (ev.clientY - dy) + 'px';
+    // Quelle colonne est sous le doigt ? Puis, avant quelle carte ?
+    const col = [...document.querySelectorAll('main .col')].find(c => { const b = c.getBoundingClientRect();
+      return ev.clientX >= b.left && ev.clientX <= b.right && ev.clientY >= b.top && ev.clientY <= b.bottom; });
+    if (!col) return;
+    // Une colonne peut être verticale (paysage) ou horizontale (le bas de l'écran en portrait).
+    const enLigne = getComputedStyle(col).flexDirection === 'row';
+    const avant = [...col.querySelectorAll('[data-carte]:not(.vole)')].find(c => { const b = c.getBoundingClientRect();
+      return enLigne ? ev.clientX < b.left + b.width / 2 : ev.clientY < b.top + b.height / 2; });
+    avant ? avant.before(place) : col.append(place);
+  };
+  const lacher = () => {
+    removeEventListener('pointermove', bouger); removeEventListener('pointerup', lacher);
+    place.replaceWith(carte); carte.classList.remove('vole'); carte.removeAttribute('style');
+    sauverDisposition();
+  };
+  bouger(e);
+  addEventListener('pointermove', bouger); addEventListener('pointerup', lacher);
+}
+chargerDisposition();
+
+/* Minuteries : on peut en avoir plusieurs en même temps (pâtes, devoirs…). */
+const MINUTERIES = [];
+function demarrerMinuterie(minutes, nom){
+  MINUTERIES.push({nom, fin: Date.now() + minutes * 60000});
+  minuteries_();
+}
+function minuteries_(){
+  const maintenant = Date.now();
+  $('minuteries').innerHTML = MINUTERIES.map((m, i) => {
+    const reste = Math.max(0, Math.round((m.fin - maintenant) / 1000));
+    const txt = reste ? `${Math.floor(reste / 60)}:${String(reste % 60).padStart(2, '0')}` : 'Terminé!';
+    return `<div class="timer ${reste ? '' : 'fini'}">${icone('minuterie')}<div><b>${txt}</b><small>${esc(m.nom || 'Minuterie')}</small></div>
+      <button data-arret="${i}" aria-label="Arrêter la minuterie">${icone('x')}</button></div>`;
+  }).join('');
+}
+setInterval(minuteries_, 1000);
+$('minuteries').addEventListener('click', e => { const b = e.target.closest('[data-arret]'); if (b){ MINUTERIES.splice(b.dataset.arret, 1); minuteries_(); } });
+
+/* Micro : on appuie une fois et on parle. L'assistant détecte tout seul la fin
+   de la phrase (un petit silence). On peut aussi réappuyer pour arrêter.
+   Ici c'est simulé. Dans la vraie version : l'API Web Speech de Chrome
+   (ou Gemini Live) fait cette détection de silence pour nous. */
+const SILENCE_MS = 1500;          // durée du silence qui veut dire « j'ai fini »
+let etat = 'repos', n = 0, phrase = null, mots = 0, minuteries = [];
+const annuler = () => { minuteries.forEach(clearTimeout); minuteries = []; };
+const plusTard = (f, ms) => minuteries.push(setTimeout(f, ms));
+const afficher = (texte, note) => $('bulle').innerHTML = (texte ? `« ${esc(texte)} »` : 'J’écoute…') + `<small>${note}</small>`;
+function commencer(){
+  annuler(); etat = 'ecoute'; mots = 0;
+  phrase = PHRASES[n++ % PHRASES.length];
+  $('micro').classList.add('on'); $('micro').setAttribute('aria-pressed', 'true');
+  $('bulle').classList.add('show');
+  afficher('', 'Parle, puis arrête : je devine quand tu as fini.');
+  const liste = phrase.dit.split(' ');
+  liste.forEach((_, i) => plusTard(() => { mots = i + 1; afficher(liste.slice(0, mots).join(' ') + '…', 'Réappuie pour arrêter.'); }, 700 + i * 350));
+  plusTard(() => afficher(phrase.dit, 'Silence détecté…'), 700 + liste.length * 350);
+  plusTard(terminer, 700 + liste.length * 350 + SILENCE_MS);
+}
+function terminer(){
+  annuler(); etat = 'repos';
+  $('micro').classList.remove('on'); $('micro').setAttribute('aria-pressed', 'false');
+  if (mots === 0) $('bulle').innerHTML = 'Je n’ai rien entendu. Réessaie!';
+  else {
+    if (phrase.deplacer) deplacerTache(phrase.deplacer);
+    else if (phrase.minuterie) demarrerMinuterie(phrase.minuterie.min, phrase.minuterie.nom);
+    else if (phrase.liste) phrase.liste.push({...phrase.item});
+    if (phrase.onglet) ongletTaches = phrase.onglet;
+    tout();
+    $('bulle').innerHTML = `« ${esc(phrase.dit)} »<small>${esc(phrase.ok || '')}</small>` +
+      (phrase.reponse ? `<div style="margin-top:8px;font-weight:600">${esc(phrase.reponse)}</div>` : '');
+  }
+  plusTard(() => $('bulle').classList.remove('show'), 4500);
+}
+$('micro').addEventListener('click', () => etat === 'ecoute' ? terminer() : commencer());
+
+/* =====================================================================
+   5. DÉMARRAGE
+   ===================================================================== */
+document.querySelectorAll('[data-ico]').forEach(el => el.outerHTML = icone(el.dataset.ico));
+meteo(); previsions(); horloge(); tout();
+setInterval(horloge, 30000);
+}
