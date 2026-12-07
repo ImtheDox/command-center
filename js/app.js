@@ -432,11 +432,20 @@ function terminer(){
   plusTard(() => $('bulle').classList.remove('show'), 4500);
 }
 $('micro').addEventListener('click', () => etat === 'ecoute' ? terminer() : commencer());
-
+   
+/* Vraie météo : on demande à Open-Meteo la météo de Montmagny. */
+async function chargerMeteo(){
+  const url = 'https://api.open-meteo.com/v1/forecast?latitude=46.98&longitude=-70.55&current=temperature_2m,weather_code,is_day&timezone=America/Toronto';
+  const reponse = await fetch(url);        // on pose la question à Internet
+  const donnees = await reponse.json();    // on lit la réponse (le JSON)
+  METEO.t = Math.round(donnees.current.temperature_2m);
+  METEO.icone = iconeDepuisMeteo(donnees.current.weather_code, donnees.current.is_day === 1);
+  meteo();                                 // on redessine le haut de l'écran
+}
 /* =====================================================================
    5. DÉMARRAGE
    ===================================================================== */
 document.querySelectorAll('[data-ico]').forEach(el => el.outerHTML = icone(el.dataset.ico));
-meteo(); previsions(); horloge(); tout();
+meteo(); previsions(); horloge(); tout(); chargerMeteo();
 setInterval(horloge, 30000);
 }
