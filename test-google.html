@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test de connexion Google</title>
+<style>
+body{margin:0;background:#0e0f13;color:#f1f1f3;font:17px/1.5 system-ui,sans-serif}
+main{max-width:680px;margin:0 auto;padding:32px 20px}
+button{font:inherit;border:0;border-radius:12px;padding:14px 20px;background:#a9d4f5;color:#111;font-weight:600;cursor:pointer}
+li{margin:6px 0} small{color:#a3a7b0} .err{color:#ff8a8a}
+</style>
+<!-- La bibliothèque officielle de Google pour se connecter -->
+<script src="https://accounts.google.com/gsi/client" async></script>
+</head>
+<body>
+<main>
+<h1>Test de connexion Google</h1>
+<p>Cette page sert juste à vérifier que la clé d'accès fonctionne. Elle lit tes 5 prochains événements et le nom de tes listes Google Tasks. Rien n'est modifié.</p>
+<button id="connexion">Se connecter avec Google</button>
+<div id="resultat"></div>
+</main>
+<script>
+// L'ID client : la « carte d'identité » de l'appli auprès de Google (pas un secret).
+const CLIENT_ID = '745343769678-2r13i8sepndlf4hpgc1ihj52nj26qem3.apps.googleusercontent.com';
+// Les permissions demandées : lire l'agenda, gérer les tâches. Rien d'autre.
+const PERMISSIONS = 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/tasks';
+
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// On pose une question à Google avec le badge (le « token »).
+async function demander(url, badge){
+  const rep = await fetch(url, {headers: {Authorization: 'Bearer ' + badge}});
+  if (!rep.ok) throw new Error(rep.status + ' ' + (await rep.text()));
+  return rep.json();
+}
+
+async function afficher(badge){
+  $('resultat').innerHTML = '<p>Chargement…</p>';
+  try {
+    const maintenant = new Date().toISOString();
+    const agenda = await demander('https://www.googleapis.com/calendar/v3/calendars/primary/events?maxResults=5&singleEvents=true&orderBy=startTime&timeMin=' + maintenant, badge);
+    const listes = await demander('https://tasks.googleapis.com/tasks/v1/users/@me/lists', badge);
+    $('resultat').innerHTML =
+      '<h2>📅 Tes 5 prochains événements</h2><ul>' +
+      (agenda.items || []).map(e => `<li>${esc(e.summary || '(sans titre)')} <small>${esc(e.start.dateTime || e.start.date)}</small></li>`).join('') +
+      '</ul><h2>✅ Tes listes Google Tasks</h2><ul>' +
+      (listes.items || []).map(l => `<li>${esc(l.title)}</li>`).join('') + '</ul><p>🎉 La clé fonctionne!</p>';
+  } catch (e) {
+    $('resultat').innerHTML = `<p class="err">Erreur : ${esc(e.message)}</p>`;
+  }
+}
+
+$('connexion').addEventListener('click', () => {
+  const client = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID,
+    scope: PERMISSIONS,
+    callback: reponse => reponse.access_token ? afficher(reponse.access_token)
+                                              : $('resultat').innerHTML = '<p class="err">Connexion refusée.</p>'
+  });
+  client.requestAccessToken();
+});
+</script>
+</body>
+</html>
