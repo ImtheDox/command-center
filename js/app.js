@@ -432,6 +432,24 @@ function terminer(){
   plusTard(() => $('bulle').classList.remove('show'), 4500);
 }
 $('micro').addEventListener('click', () => etat === 'ecoute' ? terminer() : commencer());
+
+/* Traduit le numéro d'Open-Meteo en mots. */
+function texteDepuisMeteo(code){
+  if (code === 0) return 'Ciel dégagé';
+  if (code <= 2) return 'Partiellement nuageux';
+  if (code === 3) return 'Nuageux';
+  if (code === 45 || code === 48) return 'Brouillard';
+  if (code >= 51 && code <= 57) return 'Bruine';
+  if (code === 66 || code === 67) return 'Pluie verglaçante';
+  if (code >= 61 && code <= 65) return 'Pluie';
+  if (code === 71) return 'Neige légère';
+  if (code === 73) return 'Neige';
+  if (code === 75) return 'Forte neige';
+  if (code === 77) return 'Grésil';
+  if (code >= 80 && code <= 82) return 'Averses';
+  if (code === 85 || code === 86) return 'Averses de neige';
+  return 'Orages';
+}   
    
 /* Vraie météo : on demande à Open-Meteo la météo de Montmagny. */
 async function chargerMeteo(){
@@ -440,6 +458,7 @@ async function chargerMeteo(){
   const donnees = await reponse.json();    // on lit la réponse (le JSON)
   METEO.t = Math.round(donnees.current.temperature_2m);
   METEO.icone = iconeDepuisMeteo(donnees.current.weather_code, donnees.current.is_day === 1);
+  METEO.txt = texteDepuisMeteo(donnees.current.weather_code); 
   meteo();                                 // on redessine le haut de l'écran
 }
 /* =====================================================================
