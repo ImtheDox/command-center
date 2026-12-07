@@ -1,4 +1,3 @@
-{
 /* =====================================================================
    1. LES ICÔNES
    Des icônes simples en traits (format SVG 24 x 24). Chaque icône est
@@ -225,6 +224,10 @@ function tout(){ agenda(); taches(); epicerie(); commissions(); prix(); barre();
 /* =====================================================================
    4. INTERACTIONS (toucher l'écran)
    ===================================================================== */
+/* Quand on coche ou ajoute quelque chose, on « signale » le changement.
+   D'autres fichiers (comme js/google.js) peuvent écouter et l'envoyer à Google. */
+const ECOUTEURS = [];
+function signaler(quoi, liste, x){ ECOUTEURS.forEach(f => f(quoi, liste, x)); }
 const LISTES = {taches: () => TACHES[ongletTaches], epicerie: () => EPICERIE, commissions: () => COMMISSIONS};
 document.addEventListener('click', e => {
   const ta = e.target.closest('[data-agenda]');
@@ -234,6 +237,7 @@ document.addEventListener('click', e => {
   const it = e.target.closest('.item');
   if (it){
     const x = LISTES[it.dataset.l]()[it.dataset.i]; x.fait = !x.fait;
+    signaler('coche', it.dataset.l, x);   // prévient Google (voir js/google.js)
     // Une tâche d'Hugo donne (ou reprend, si on décoche) ses étoiles.
     if (x.etoiles){
       banque += x.fait ? x.etoiles : -x.etoiles;
@@ -281,7 +285,10 @@ document.querySelectorAll('form.add[data-form]').forEach(f => f.addEventListener
   e.preventDefault();
   const champ = f.querySelector('input'), t = champ.value.trim();
   if (!t) return;
-  LISTES[f.dataset.form]().push({t}); champ.value = ''; tout();
+  const x = {t};
+  LISTES[f.dataset.form]().push(x); champ.value = '';
+  signaler('ajout', f.dataset.form, x);   // prévient Google (voir js/google.js)
+  tout();
 }));
 
 /* Cellulaire : la barre du bas choisit la section affichée. */
@@ -478,5 +485,4 @@ async function chargerMeteo(){
 document.querySelectorAll('[data-ico]').forEach(el => el.outerHTML = icone(el.dataset.ico));
 meteo(); previsions(); horloge(); tout(); chargerMeteo();
 setInterval(horloge, 30000);
-setInterval(chargerMeteo, 900000);   
-}
+setInterval(chargerMeteo, 900000);

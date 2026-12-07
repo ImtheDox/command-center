@@ -4,8 +4,8 @@
    la plus récente (tes changements apparaissent tout de suite) et on la recopie.
    Sans Internet, on sert la dernière copie gardée.
    Astuce : change le numéro de VERSION pour repartir avec une copie propre. */
-const VERSION = 'cc-v1';
-const FICHIERS = ['./', 'index.html', 'css/style.css', 'js/app.js', 'manifest.webmanifest', 'icones/icone-192.png'];
+const VERSION = 'cc-v2';
+const FICHIERS = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/google.js', 'manifest.webmanifest', 'icones/icone-192.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FICHIERS)));
@@ -20,6 +20,10 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  // On ne garde une copie que de l'appli elle-même et des polices.
+  // Jamais les réponses du relais (vos agendas et vos listes) : elles restent privées.
+  const hote = new URL(e.request.url).hostname;
+  if (hote !== location.hostname && !hote.endsWith('fonts.googleapis.com') && !hote.endsWith('fonts.gstatic.com')) return;
   e.respondWith(
     fetch(e.request)
       .then(rep => {

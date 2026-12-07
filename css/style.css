@@ -212,3 +212,10 @@ footer{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wr
   footer{padding:0 28px 14px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Connexion à Google : petite barre sous l'en-tête tant que l'appareil n'est pas connecté */
+.connexion{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px 32px 0;padding:10px 12px 10px 18px;border-radius:16px;background:var(--card);color:var(--muted);font-size:15px}
+.connexion[hidden]{display:none}
+.connexion .edit{background:var(--acc);color:#111;font-weight:600}
+#magasin{flex:0 0 auto;max-width:40%;border:1px solid var(--line);border-radius:12px;background:var(--soft);color:var(--ink);padding:0 10px}
+@media (max-width:700px){.connexion{margin:12px 14px 0}}

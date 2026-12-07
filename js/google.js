@@ -1,0 +1,221 @@
+/* =====================================================================
+   GOOGLE : le vrai agenda et les vraies listes, par le relais Cloudflare.
+
+   Tant que l'appareil n'est pas connecté, l'écran garde les données de
+   démonstration. Une fois connecté, on remplace ces données par les vraies,
+   et on les relit toutes les 2 minutes.
+
+   Ce fichier utilise les données et les fonctions de js/app.js
+   (EVENEMENTS, TACHES, EPICERIE, COMMISSIONS, tout(), ECOUTEURS...).
+   ===================================================================== */
+const RELAIS = 'https://relais.mikaeldostie.workers.dev';
+const CLIENT_ID = '745343769678-2r13i8sepndlf4hpgc1ihj52nj26qem3.apps.googleusercontent.com';
+const PERMISSIONS = 'openid email https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/tasks';
+
+// Les noms dans l'appli (mik, con, hugo) et les noms dans le relais (mik, caro, hugo).
+const DANS_RELAIS = {mik: 'mik', con: 'caro', hugo: 'hugo'};
+// Où vivent les listes partagées.
+const EPICERIE_CHEZ = 'mik';                               // liste « Épicerie » de Mik
+const COMMISSIONS_CHEZ = 'con';                            // listes « Commission - … » de Caro
+const NOM_EPICERIE = /^épicerie$/i;
+const NOM_COMMISSION = /^commissions?\s*[-·:]\s*(.+)$/i;   // « Commission - Pharmacie » → Pharmacie
+
+const RAFRAICHIR_MS = 2 * 60 * 1000;
+let enCours = 0;            // nombre de changements en route vers Google (on ne relit pas pendant ce temps)
+let magasins = [];          // les listes de commissions : [{id, nom}]
+
+/* ---------- Parler au relais ---------- */
+const session = () => localStorage.getItem('cc-session');
+async function relais(chemin, options = {}){
+  const rep = await fetch(RELAIS + chemin, {
+    ...options,
+    headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + session()}
+  });
+  if (rep.status === 401){ localStorage.removeItem('cc-session'); afficherEtat(); throw new Error('Pas connecté'); }
+  const texte = await rep.text();
+  const donnees = texte ? JSON.parse(texte) : {};
+  if (!rep.ok) throw new Error(donnees.erreur || (donnees.error && donnees.error.message) || rep.status);
+  return donnees;
+}
+// Raccourcis : l'agenda et les tâches d'une personne de l'appli (mik, con ou hugo).
+const agendaDe = (p, chemin) => relais(`/api/${DANS_RELAIS[p]}/calendar/v3/${chemin}`);
+const tasksDe  = (p, chemin, options) => relais(`/api/${DANS_RELAIS[p]}/tasks/v1/${chemin}`, options);
+
+/* ---------- Se connecter (une fois par appareil) ---------- */
+function chargerGoogle(){
+  return new Promise((ok, pasOk) => {
+    if (window.google && google.accounts) return ok();
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.onload = ok; s.onerror = () => pasOk(new Error('Google ne répond pas'));
+    document.head.append(s);
+  });
+}
+async function seConnecter(){
+  await chargerGoogle();
+  google.accounts.oauth2.initCodeClient({
+    client_id: CLIENT_ID, scope: PERMISSIONS, ux_mode: 'popup',
+    callback: async r => {
+      if (!r.code) return;
+      try {
+        const rep = await fetch(RELAIS + '/connecter', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({code: r.code})});
+        const donnees = await rep.json();
+        if (!rep.ok) throw new Error(donnees.erreur || rep.status);
+        localStorage.setItem('cc-session', donnees.session);
+        afficherEtat(); toutCharger();
+      } catch (e) { afficherEtat('Erreur : ' + e.message); }
+    }
+  }).requestCode();
+}
+
+/* ---------- La barre « connecté / pas connecté » ---------- */
+function afficherEtat(message){
+  let barre = document.getElementById('connexion');
+  if (!barre){
+    barre = document.createElement('div');
+    barre.id = 'connexion'; barre.className = 'connexion';
+    document.querySelector('header').after(barre);
+  }
+  if (session() && !message){ barre.hidden = true; return; }
+  barre.hidden = false;
+  barre.innerHTML = `<span>${esc(message || 'Données de démonstration : connecte-toi pour voir les vraies.')}</span>
+    <button class="edit" id="btnGoogle">${icone('maison')}Se connecter avec Google</button>`;
+  document.getElementById('btnGoogle').onclick = seConnecter;
+}
+function noterMiseAJour(problemes){
+  const note = document.querySelector('footer span');
+  const h = new Date().toLocaleTimeString('fr-CA', {hour: '2-digit', minute: '2-digit'});
+  note.textContent = `À jour à ${h}` + (problemes.length ? ` · Pas pu lire : ${problemes.join(', ')}` : '');
+}
+// Remplace le contenu d'une liste sans changer la liste elle-même (elle est « const » dans app.js).
+function remplacer(liste, nouveaux){ liste.length = 0; liste.push(...nouveaux); }
+
+/* ---------- L'agenda : aujourd'hui et demain, pour chacun ---------- */
+async function chargerAgenda(problemes){
+  const debut = new Date(); debut.setHours(0, 0, 0, 0);
+  const fin = new Date(debut); fin.setDate(fin.getDate() + 2);
+  const hm = d => `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const tous = [];
+  for (const p of Object.keys(PERSONNES)){
+    try {
+      const rep = await agendaDe(p, `calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=50` +
+        `&timeMin=${encodeURIComponent(debut.toISOString())}&timeMax=${encodeURIComponent(fin.toISOString())}`);
+      for (const e of rep.items || []){
+        if (e.status === 'cancelled') continue;
+        const journee = !e.start.dateTime;                   // événement « toute la journée »
+        const d = journee ? new Date(e.start.date + 'T00:00') : new Date(e.start.dateTime);
+        const f = journee ? null : new Date(e.end.dateTime);
+        const jour = Math.max(0, Math.floor((d - debut) / 86400000));
+        if (jour > 1) continue;
+        tous.push({jour, h: journee ? 'Journée' : hm(d), fin: journee ? '23:59' : hm(f),
+                   tri: journee ? -1 : d.getHours() * 60 + d.getMinutes(),
+                   titre: e.summary || '(sans titre)', cal: p, lieu: e.location});
+      }
+    } catch (e) { problemes.push('agenda de ' + PERSONNES[p].nom); }
+  }
+  tous.sort((a, b) => a.jour - b.jour || a.tri - b.tri);
+  remplacer(EVENEMENTS, tous);
+}
+
+/* ---------- Les tâches ---------- */
+// Une tâche Google devient une ligne de l'appli.
+function versLigne(t, p, listeId, extra = {}){
+  return {t: t.title, fait: t.status === 'completed', id: t.id, liste: listeId, qui: p, pos: t.position, ...extra};
+}
+async function lireListe(p, listeId, extra){
+  const rep = await tasksDe(p, `lists/${listeId}/tasks?showCompleted=true&showHidden=false&maxResults=100`);
+  return (rep.items || []).filter(t => t.title && t.title.trim())
+    .sort((a, b) => (a.position || '').localeCompare(b.position || ''))
+    .map(t => versLigne(t, p, listeId, typeof extra === 'function' ? extra(t) : extra));
+}
+// Hugo : combien d'étoiles vaut une tâche? On l'écrit dans la note de la tâche, ex. « 2 étoiles ». Sinon : 1.
+const etoilesDe = t => { const m = /(\d+)\s*(?:étoiles?|⭐)/i.exec(t.notes || ''); return {etoiles: m ? +m[1] : 1}; };
+
+async function chargerTaches(problemes){
+  for (const p of Object.keys(PERSONNES)){
+    try { remplacer(TACHES[p], await lireListe(p, '@default', p === 'hugo' ? etoilesDe : {})); }
+    catch (e) { problemes.push('tâches de ' + PERSONNES[p].nom); }
+  }
+  try {
+    const listes = (await tasksDe(EPICERIE_CHEZ, 'users/@me/lists?maxResults=100')).items || [];
+    const epi = listes.find(l => NOM_EPICERIE.test(l.title.trim()));
+    remplacer(EPICERIE, epi ? await lireListe(EPICERIE_CHEZ, epi.id) : []);
+  } catch (e) { problemes.push('épicerie'); }
+  try {
+    const listes = (await tasksDe(COMMISSIONS_CHEZ, 'users/@me/lists?maxResults=100')).items || [];
+    magasins = listes.map(l => ({id: l.id, m: NOM_COMMISSION.exec(l.title.trim())}))
+                     .filter(l => l.m).map(l => ({id: l.id, nom: l.m[1]}));
+    const toutes = [];
+    for (const mag of magasins) toutes.push(...await lireListe(COMMISSIONS_CHEZ, mag.id, {ou: mag.nom}));
+    remplacer(COMMISSIONS, toutes);
+    choixMagasin();
+  } catch (e) { problemes.push('commissions'); }
+}
+
+/* ---------- Tout relire ---------- */
+async function toutCharger(){
+  if (!session() || enCours) return;
+  const problemes = [];
+  await Promise.all([chargerAgenda(problemes), chargerTaches(problemes)]);
+  if (enCours) return;            // un changement est parti pendant la lecture : on attend le prochain tour
+  tout(); noterMiseAJour(problemes);
+}
+
+/* ---------- Envoyer les changements à Google ---------- */
+// À qui appartient une liste de l'appli, et dans quelle liste Google va une nouvelle ligne?
+function destination(liste, x){
+  if (liste === 'taches') return {p: ongletTaches, listeId: '@default'};
+  if (liste === 'epicerie') return {p: EPICERIE_CHEZ, listeId: (EPICERIE.find(e => e.liste) || {}).liste};
+  if (liste === 'commissions'){
+    const choix = document.getElementById('magasin');
+    const mag = magasins.find(m => m.id === (choix && choix.value)) || magasins[0];
+    if (mag) x.ou = mag.nom;
+    return {p: COMMISSIONS_CHEZ, listeId: mag && mag.id};
+  }
+}
+async function envoyer(travail){
+  enCours++;
+  try { await travail(); }
+  catch (e) { afficherEtat('Pas pu envoyer à Google : ' + e.message); }
+  finally { enCours--; }
+}
+ECOUTEURS.push((quoi, liste, x) => {
+  if (!session()) return;           // mode démonstration : rien à envoyer
+  if (quoi === 'coche' && x.id){
+    envoyer(() => tasksDe(x.qui, `lists/${x.liste}/tasks/${x.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(x.fait ? {status: 'completed'} : {status: 'needsAction', completed: null})
+    }));
+  }
+  if (quoi === 'ajout'){
+    const {p, listeId} = destination(liste, x) || {};
+    if (!listeId){ afficherEtat('Liste introuvable dans Google Tasks (Épicerie ou Commission - …).'); return; }
+    Object.assign(x, {qui: p, liste: listeId});
+    envoyer(async () => {
+      const t = await tasksDe(p, `lists/${listeId}/tasks`, {method: 'POST', body: JSON.stringify({title: x.t})});
+      x.id = t.id;
+    });
+  }
+});
+
+/* Commissions : un petit menu pour choisir le magasin de ce qu'on ajoute. */
+function choixMagasin(){
+  const form = document.querySelector('form[data-form="commissions"]');
+  let choix = document.getElementById('magasin');
+  if (!magasins.length){ if (choix) choix.remove(); return; }
+  if (!choix){
+    choix = document.createElement('select');
+    choix.id = 'magasin'; choix.setAttribute('aria-label', 'Magasin');
+    form.querySelector('input').after(choix);
+  }
+  const garde = choix.value;
+  choix.innerHTML = magasins.map(m => `<option value="${m.id}">${esc(m.nom)}</option>`).join('');
+  if (magasins.some(m => m.id === garde)) choix.value = garde;
+}
+
+/* ---------- Démarrage ---------- */
+afficherEtat();
+toutCharger();
+setInterval(toutCharger, RAFRAICHIR_MS);
+// Quand on revient sur l'appli (cell sorti de la poche), on relit tout de suite.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) toutCharger(); });
