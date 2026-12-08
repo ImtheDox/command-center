@@ -223,8 +223,14 @@ const enBase64 = f => new Promise((ok, non) => {
 async function ajouterDepuis(sources){
   ajoutOuvert = true; journalAjout = [];
   for (let n = 0; n < sources.length; n++){
-    const s = sources[n], ligne = {etat: 'encours', txt: `Lecture ${n + 1} / ${sources.length} : ${s.nom}…`};
+    const s = sources[n], debut = Date.now(), base = `Gemini lit ${n + 1} / ${sources.length} : ${s.nom}`;
+    const ligne = {etat: 'encours', txt: base + '…'};
     journalAjout.push(ligne); recettes();
+    // Un compteur de secondes : on voit que ça travaille (une photo peut prendre 10 à 60 secondes).
+    const compteur = setInterval(() => {
+      ligne.txt = `${base}… ${Math.round((Date.now() - debut) / 1000)} s`;
+      const el = document.querySelector('.journal-ajout .encours'); if (el) el.textContent = ligne.txt;
+    }, 1000);
     try {
       const trouvees = await lireAvecGemini(await versPartie(s));
       if (!trouvees.length){ Object.assign(ligne, {etat: 'erreur', txt: `${s.nom} : aucune recette trouvée.`}); continue; }
@@ -240,7 +246,7 @@ async function ajouterDepuis(sources){
       Object.assign(ligne, {etat: 'ok', txt: faits.join(' · ')});
     } catch (err) {
       Object.assign(ligne, {etat: 'erreur', txt: `${s.nom} : ${err.message}`});
-    }
+    } finally { clearInterval(compteur); }
     recettes();
   }
   const coller = document.querySelector('.coller-recette textarea');
