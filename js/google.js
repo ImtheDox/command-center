@@ -104,6 +104,7 @@ function noterMiseAJour(problemes){
   const note = document.querySelector('footer span');
   const h = new Date().toLocaleTimeString('fr-CA', {hour: '2-digit', minute: '2-digit'});
   note.textContent = `À jour à ${h}` + (problemes.length ? ` · Pas pu lire : ${problemes.join(', ')}` : '');
+  note.classList.toggle('souci', problemes.length > 0);   // le pied de page reste invisible, sauf s'il y a un problème
 }
 // Remplace le contenu d'une liste sans changer la liste elle-même (elle est « const » dans app.js).
 function remplacer(liste, nouveaux){ liste.length = 0; liste.push(...nouveaux); }

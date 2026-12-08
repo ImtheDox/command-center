@@ -711,3 +711,6 @@ document.querySelectorAll('[data-ico]').forEach(el => el.outerHTML = icone(el.da
 meteo(); previsions(); horloge(); tout(); chargerMeteo();
 setInterval(horloge, 30000);
 setInterval(chargerMeteo, 900000);
+
+// Cellulaire : toucher la météo montre ou cache les prévisions des 5 prochains jours (pour garder l'en-tête mince)
+document.querySelector('.meteo').addEventListener('click', () => document.querySelector('header').classList.toggle('fc-ouvert'));

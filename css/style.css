@@ -354,3 +354,60 @@ form[data-form="taches"].pour-hugo .nb-etoiles{display:flex}
 .envoi-ingredients [data-tout-ajouter]{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-weight:600}
 .journal-ajout li{white-space:pre-line}
 .bulle .cout,small.cout{display:block;margin-top:6px;font-size:12px;opacity:.7}
+
+/* ---------- 6. Version ALLÉGÉE (2026-12-08) : même look, moins d'espace perdu ----------
+   En-tête plus mince, agenda sur une ligne par événement, lignes plus serrées,
+   crayon et poignée plus pâles, pied de page discret. */
+/* TABLETTE */
+@media (min-width:701px){
+header{padding:10px 28px;gap:28px}
+.heure{font-size:60px;letter-spacing:-2px}
+.date{font-size:16px;margin-top:4px}
+.now .i{width:40px;height:40px}.now b{font-size:40px}.now small{font-size:13px}
+.meteo{gap:28px}.fc{gap:18px}.fc .i{width:20px;height:20px;margin:3px auto}.fc div{font-size:12px}.fc b{font-size:15px}
+.micwrap{font-size:0}.mic{width:60px;height:60px}.mic .i{width:26px;height:26px}
+main{gap:12px;padding:12px 28px 10px}.col{gap:12px}
+.card{padding:14px 16px;border-radius:18px;border-top-width:2px}
+.card h2{margin-bottom:10px;font-size:18px}.card h2>.i{width:28px;height:28px;padding:5px;border-radius:8px}
+.tabs{padding:3px;margin-bottom:8px;border-radius:12px}.tabs button{min-height:38px;font-size:15px}
+.ev{padding:6px 10px;margin-bottom:4px;border-left-width:4px}
+.ev>div{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.ev .ti{font-size:16px}.ev .su{font-size:13px}.ev b{font-size:17px}
+.ev .tag{order:3;margin:0;font-size:11px}
+.gros .item{min-height:52px;font-size:18px}.gros .tuile{width:40px;height:40px}.gros .tuile .i{width:22px;height:22px}
+.item{min-height:44px}
+.crayon-item,.poignee-item{opacity:.35}
+.add{margin-top:8px}.add input{min-height:40px}
+.tuiles>.card:not(.plein){padding:10px 14px}
+.tuiles>.card:not(.plein) h2{font-size:16px}
+.nb{font-size:14px}
+footer{padding:0 28px 6px}footer>span{visibility:hidden}footer>span.souci{visibility:visible;color:#ffb4a8}
+footer .edit{min-height:30px;font-size:12px;padding:0 10px;opacity:.6}
+}
+/* CELLULAIRE */
+@media (max-width:700px){
+header{grid-template-columns:auto 1fr auto;padding:10px 16px;gap:12px;align-items:center}
+.heure{font-size:40px}.date{font-size:13px;margin-top:2px}
+.meteo{grid-column:auto;grid-row:auto;justify-self:end}
+.fc{display:none}.now small{display:none}
+.meteo{cursor:pointer}
+header.fc-ouvert .meteo{grid-column:1/-1;grid-row:2;justify-self:stretch;flex-wrap:wrap}
+header.fc-ouvert .fc{display:flex}
+.now .i{width:30px;height:30px}.now b{font-size:30px}.now small{font-size:12px}
+.micwrap{font-size:0}.mic{width:48px;height:48px}.mic .i{width:22px;height:22px}
+main{padding:10px 10px 100px}
+.card{padding:14px 14px;border-radius:18px}
+.card h2{margin-bottom:10px;font-size:18px}.card h2>.i{width:28px;height:28px;padding:5px}
+.tabs button{min-height:38px;font-size:15px}
+.ev{padding:6px 10px;margin-bottom:4px}
+.ev>div{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ev .ti{font-size:16px}.ev .su{font-size:13px}.ev b{font-size:17px}.ev .tag{order:3;margin:0;font-size:11px}
+.gros .item{min-height:52px;font-size:18px}.gros .tuile{width:40px;height:40px}
+.crayon-item,.poignee-item{opacity:.35}
+.barre{padding:4px 6px calc(4px + env(safe-area-inset-bottom))}.barre button{min-height:50px;gap:2px}
+}
+@media (max-width:700px){ .micwrap{grid-column:3;grid-row:1} }
+@media (orientation:portrait) and (min-width:700px){
+  .tuiles>.card:not(.plein) h2{flex-wrap:wrap;row-gap:4px}
+  .tuiles .nb{white-space:nowrap;margin-left:0;width:100%;font-size:13px}
+}
