@@ -197,7 +197,7 @@ function appliquerBanque(b){
   if ((b.rev || 0) < BANQUE_INFO.rev) return;   // une réponse plus vieille que ce qu'on sait déjà : on l'ignore
   Object.assign(BANQUE_INFO, {depart: b.depart != null ? b.depart : -35, depuis: b.depuis || null, acquis: b.acquis || 0, rev: b.rev || 0});
   if (Array.isArray(b.prix)) remplacer(PRIX, b.prix);
-  remplacer(ECHANGES, b.echanges.map(x => ({t: x.t, cout: x.cout,
+  remplacer(ECHANGES, (b.echanges || []).map(x => ({t: x.t, cout: x.cout,
     date: new Date(x.date).toLocaleDateString('fr-CA', {day: 'numeric', month: 'long'})})));
 }
 async function chargerBanque(problemes){
