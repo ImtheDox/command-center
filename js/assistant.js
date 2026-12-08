@@ -106,12 +106,21 @@ const FAIRE = {
 };
 
 /* ---------- Demander à Gemini ---------- */
+const ATTENTE_MAX = 30000;   // 30 secondes : après ça, on arrête d'attendre et on le dit
 async function demanderGemini(phrase){
-  const rep = await relais('/gemini', {method: 'POST', body: JSON.stringify({
+  const minuteur = new AbortController();
+  const chrono = setTimeout(() => minuteur.abort(), ATTENTE_MAX);
+  let rep;
+  try {
+    rep = await relais('/gemini', {method: 'POST', signal: minuteur.signal, body: JSON.stringify({
     systemInstruction: {parts: [{text: consignes()}]},
     contents: [{role: 'user', parts: [{text: phrase}]}],
     tools: outils()
   })});
+  } catch (err) {
+    if (err.name === 'AbortError') throw new Error('Gemini n’a pas répondu après 30 secondes. Réessaie dans un moment.');
+    throw err;
+  } finally { clearTimeout(chrono); }
   const morceaux = (rep.candidates && rep.candidates[0].content && rep.candidates[0].content.parts) || [];
   const reponses = [];
   for (const m of morceaux){
