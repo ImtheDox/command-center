@@ -319,7 +319,9 @@ form[data-form="taches"].pour-hugo .nb-etoiles{display:flex}
 .modif-recette textarea{resize:vertical;line-height:1.4}
 .champs-infos{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
 /* Recettes : cette semaine */
-.planifier,.deja-semaine{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:4px 0 14px;padding:10px 12px;border-radius:12px;background:var(--soft);font-weight:600}
+.planifier{display:flex;align-items:center;gap:8px;min-height:48px;margin:4px 0 14px;padding:0 16px;border:0;border-radius:12px;background:var(--s-recettes);color:#111;font:inherit;font-weight:700;cursor:pointer}
+.planifier .i{width:18px;height:18px}
+.deja-semaine{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:4px 0 14px;padding:10px 12px;border-radius:12px;background:var(--soft);font-weight:600}
 .planifier .i,.deja-semaine .i{width:18px;height:18px;color:var(--s-recettes)}
 .planifier select,.entete-semaine select{min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit}
 .deja-semaine button{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit}

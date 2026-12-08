@@ -108,8 +108,8 @@ function ficheRecette(r){
       <button class="supprimer ${conf ? 'conf' : ''}" data-supprimer-recette="${esc(r.id)}">${conf ? 'Supprimer?' : icone('poubelle')}</button>
     </div>
     ${r.planifiee
-      ? `<p class="deja-semaine">${icone('agenda')}Prévue cette semaine${r.planifiee.jour ? ' : ' + nomJour(r.planifiee.jour) : ''}. <button data-onglet-recettes="semaine">Voir la semaine</button></p>`
-      : `<div class="planifier">${icone('agenda')}<span>Je la fais cette semaine :</span>${choixJour('', `data-planifier="${esc(r.id)}"`)}</div>`}
+      ? `<p class="deja-semaine">${icone('agenda')}Dans les recettes de la semaine. <button data-onglet-recettes="semaine">Voir la semaine</button></p>`
+      : `<button class="planifier" data-planifier="${esc(r.id)}">${icone('agenda')}Je la fais cette semaine</button>`}
     ${contenuRecette(r)}
     <form class="etiquettes-recette" data-etiquettes-de="${esc(r.id)}">
       <input name="etiquettes" value="${esc((r.etiquettes || []).join(', '))}" aria-label="Étiquettes (séparées par des virgules)" placeholder="Étiquettes : poulet, végé…">
@@ -117,29 +117,17 @@ function ficheRecette(r){
   </div>`;
 }
 /* ---------- Cette semaine ----------
-   Une recette choisie porte « planifiee : {jour} » (jour = '2026-12-10', ou '' pour « pas de jour précis »).
+   Une recette choisie porte « planifiee : {le: date du choix, envoye} ». Pas de jour fixe : on prend celle qu'on veut.
    Quand elle est faite, on la coche : elle quitte la semaine et garde la date (« faite le … ») au catalogue. */
-const jourISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const nomJour = iso => { const d = new Date(iso + 'T12:00'); const j = d.toLocaleDateString('fr-CA', {weekday: 'long', day: 'numeric', month: 'short'});
-  return iso === jourISO(new Date()) ? 'ce soir' : j.charAt(0).toUpperCase() + j.slice(1); };
-function choixJour(actuel, attributs){
-  const jours = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return jourISO(d); });
-  if (actuel && !jours.includes(actuel)) jours.unshift(actuel);
-  return `<select ${attributs} aria-label="Quel jour?"><option value="">${actuel === undefined ? '' : 'Choisir le jour…'}</option>
-    <option value="aucun" ${actuel === 'aucun' ? 'selected' : ''}>Pas de jour précis</option>
-    ${jours.map(j => `<option value="${j}" ${j === actuel ? 'selected' : ''}>${nomJour(j)}</option>`).join('')}</select>`;
-}
 let ingredientsOuverts = null;          // l'id de la recette dont on choisit les ingrédients
 const coches = {};                      // id de recette → ensemble des ingrédients décochés (« je l'ai déjà »)
 function vueSemaine(){
-  const prevues = RECETTES.filter(r => r.planifiee)
-    .sort((a, b) => (a.planifiee.jour || '9999').localeCompare(b.planifiee.jour || '9999'));
+  const prevues = RECETTES.filter(r => r.planifiee).sort((a, b) => (a.planifiee.le || '').localeCompare(b.planifiee.le || ''));
   if (!prevues.length) return `<p class="note vide-recettes">Rien de prévu. Ouvre une recette du catalogue et choisis « Je la fais cette semaine ».</p>`;
   return `<ul class="semaine">${prevues.map(r => `<li class="carte-semaine">
       <div class="entete-semaine">
-        <button class="titre-semaine" data-recette="${esc(r.id)}"><span class="jour-semaine">${r.planifiee.jour ? nomJour(r.planifiee.jour) : 'Pas de jour précis'}</span>
-          <span class="lbl">${esc(r.titre)}</span></button>
-        ${choixJour(r.planifiee.jour || 'aucun', `data-changer-jour="${esc(r.id)}"`)}
+        <button class="titre-semaine" data-recette="${esc(r.id)}"><span class="lbl">${esc(r.titre)}</span>
+          <span class="where">${[r.temps, ...(r.etiquettes || [])].filter(Boolean).map(esc).join(' · ')}</span></button>
       </div>
       <div class="actions-semaine">
         <button data-ingredients="${esc(r.id)}" aria-expanded="${ingredientsOuverts === r.id}">${icone('panier')}Ingrédients → épicerie${r.planifiee.envoye ? ' ✓' : ''}</button>
@@ -149,16 +137,16 @@ function vueSemaine(){
       ${ingredientsOuverts === r.id ? choixIngredients(r) : ''}
     </li>`).join('')}</ul>`;
 }
-// Un aliment déjà dans l'épicerie (pas encore acheté)? Alors il part décoché.
+// Un aliment déjà dans l'épicerie (pas encore acheté) : on le signale, mais il reste coché.
 const dejaEpicerie = ing => EPICERIE.some(x => !x.fait && normal(x.t).includes(normal(ing.aliment || ing.texte)));
 function choixIngredients(r){
-  const non = coches[r.id] || (coches[r.id] = new Set(ingredientsDe(r).map((i, n) => dejaEpicerie(i) ? n : -1).filter(n => n >= 0)));
+  const non = coches[r.id] || (coches[r.id] = new Set());   // tout est coché au départ
   let n = -1;
   const lignes = (r.groupes || []).map(g => `${g.nom ? `<li class="groupe-ing">${esc(g.nom)}</li>` : ''}${g.ingredients.map(i => { n++;
     return `<li><label class="ing-choix"><input type="checkbox" data-ing="${n}" data-de="${esc(r.id)}" ${non.has(n) ? '' : 'checked'}>
       <span>${esc(i.texte)}</span>${dejaEpicerie(i) ? '<small>déjà dans l’épicerie</small>' : ''}</label></li>`; }).join('')}`).join('');
   const total = ingredientsDe(r).length - non.size;
-  return `<div class="choix-ingredients"><p class="note">Décoche ce que tu as déjà.</p><ul>${lignes}</ul>
+  return `<div class="choix-ingredients"><p class="note">Décoche ce dont tu n’as pas besoin.</p><ul>${lignes}</ul>
     <button class="ok" data-envoyer-epicerie="${esc(r.id)}" ${total ? '' : 'disabled'}>Ajouter ${total} à l’épicerie</button></div>`;
 }
 // « 1 contenant (475 g) de ricotta » → « Ricotta (475 g) ». Les doublons s'additionnent : « Mozzarella râpée (1 tasse + 1 tasse) ».
@@ -244,6 +232,14 @@ document.addEventListener('click', e => {
   if (t.closest('[data-modifier-recette]')){ enModification = true; recettes(); return; }
   if (t.closest('[data-annuler-recette]')){ enModification = false; recettes(); return; }
   if (t.closest('[data-imprimer]')){ imprimerRecette(); return; }
+  const plan = t.closest('[data-planifier]');
+  if (plan){
+    const r = RECETTES.find(x => x.id === plan.dataset.planifier);
+    r.planifiee = {le: new Date().toISOString()};
+    ongletRecettes = 'semaine'; recetteOuverte = null; ingredientsOuverts = r.id;   // on ouvre tout de suite ses ingrédients
+    sauverRecette({modif: r}).catch(err => alerteRecette(err));
+    return;
+  }
   const ing = t.closest('[data-ingredients]');
   if (ing){ ingredientsOuverts = ingredientsOuverts === ing.dataset.ingredients ? null : ing.dataset.ingredients; recettes(); return; }
   const env = t.closest('[data-envoyer-epicerie]');
@@ -310,13 +306,6 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('change', e => {
   const el = e.target;
-  if (el.matches('[data-planifier], [data-changer-jour]') && el.value){
-    const r = RECETTES.find(x => x.id === (el.dataset.planifier || el.dataset.changerJour));
-    r.planifiee = {...(r.planifiee || {}), jour: el.value === 'aucun' ? '' : el.value};
-    if (el.dataset.planifier){ ongletRecettes = 'semaine'; recetteOuverte = null; ingredientsOuverts = r.id; }
-    sauverRecette({modif: r}).catch(err => alerteRecette(err));
-    return;
-  }
   if (el.matches('[data-ing]')){
     const non = coches[el.dataset.de];
     el.checked ? non.delete(+el.dataset.ing) : non.add(+el.dataset.ing);

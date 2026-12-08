@@ -5,7 +5,7 @@
    Sans Internet, on sert la dernière copie gardée.
    Astuce : change le numéro de VERSION pour repartir avec une copie propre.
    Change aussi le ?v= des fichiers dans index.html : le téléphone sait alors que ce sont des nouveaux fichiers. */
-const VERSION = 'cc-v25';
+const VERSION = 'cc-v26';
 const FICHIERS = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/google.js', 'js/assistant.js', 'js/recettes.js', 'manifest.webmanifest', 'icones/icone-192.png'];
 
 self.addEventListener('install', e => {
