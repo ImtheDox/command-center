@@ -32,7 +32,8 @@ const UN_AN = 365 * 24 * 3600;
 const MODELES_GEMINI = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 // Pour lire une recette (photo, PDF, texte) : recopier n'a pas besoin d'un « gros cerveau ».
 // On commence par les modèles légers et rapides, et on leur demande de peu réfléchir.
-const MODELES_RECETTE = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite'];   // (les 2.5 sont retirés par Google)
+// Gemini 4 Hydrogen (sorti le 12 nov. 2026) en premier : récent et rapide. Une recette coûte environ 1 ¢ avec lui.
+const MODELES_RECETTE = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite'];   // (les 2.5 sont retirés par Google)
 
 export default {
   async fetch(req, env){
