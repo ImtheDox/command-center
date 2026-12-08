@@ -5,7 +5,7 @@
    Sans Internet, on sert la dernière copie gardée.
    Astuce : change le numéro de VERSION pour repartir avec une copie propre.
    Change aussi le ?v= des fichiers dans index.html : le téléphone sait alors que ce sont des nouveaux fichiers. */
-const VERSION = 'cc-v7';
+const VERSION = 'cc-v8';
 const FICHIERS = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/google.js', 'js/assistant.js', 'manifest.webmanifest', 'icones/icone-192.png'];
 
 self.addEventListener('install', e => {
@@ -26,7 +26,7 @@ self.addEventListener('fetch', e => {
   const hote = new URL(e.request.url).hostname;
   if (hote !== location.hostname && !hote.endsWith('fonts.googleapis.com') && !hote.endsWith('fonts.gstatic.com')) return;
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, {cache: 'no-cache'})   // demande toujours au serveur s'il y a du nouveau
       .then(rep => {
         const copie = rep.clone();
         caches.open(VERSION).then(c => c.put(e.request, copie));
