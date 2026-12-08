@@ -411,3 +411,19 @@ main{padding:10px 10px 100px}
   .tuiles>.card:not(.plein) h2{flex-wrap:wrap;row-gap:4px}
   .tuiles .nb{white-space:nowrap;margin-left:0;width:100%;font-size:13px}
 }
+/* Allégé, 2e passe : les LIGNES (tâches, épicerie, commissions) prennent nettement moins de place */
+.item{min-height:40px;padding:3px 0;gap:10px;font-size:16px}
+.cb{width:24px;height:24px}.cb .i{width:14px;height:14px}
+.tuile{width:32px;height:32px;border-radius:10px}.tuile .i{width:18px;height:18px}
+.gros .item{min-height:46px;font-size:17px}
+.gros .tuile{width:36px;height:36px;border-radius:10px}.gros .tuile .i{width:20px;height:20px}
+.crayon-item,.poignee-item{width:30px;height:36px}
+.crayon-item .i,.poignee-item .i{width:16px;height:16px}
+.gain{font-size:14px}
+.plein .item{font-size:17px}
+.plein .ev{font-size:17px}.plein .ev b{font-size:19px}
+.plein{padding:18px 22px}
+#archive{margin-top:8px}
+.archive-titre{min-height:36px;font-size:14px}
+.add input{min-height:40px}.add button{width:40px}
+@media (max-width:700px){ .gros .item{min-height:48px} }
