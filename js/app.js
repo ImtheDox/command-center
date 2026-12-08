@@ -4,6 +4,7 @@
    une liste de formes : on peut en ajouter facilement.
    ===================================================================== */
 const ICONES = {
+  puce:     '<circle class="f" cx="12" cy="12" r="3"/>',   // icône neutre quand aucun mot-clé ne trouve d\'icône (pas une coche : ça mêlait avec la case)
   soleil:   '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   nuage:    '<path d="M7 18h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.2 11 3.5 3.5 0 0 0 7 18z"/>',
   pluie:    '<path d="M7 14h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.2 7 3.5 3.5 0 0 0 7 14z"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/>',
@@ -60,7 +61,7 @@ const MOTS_CLES = [
   [/poubelle|bac|recycl/i, 'poubelle'], [/gouttière|maison|réparer/i, 'maison'],
   [/garage|auto|pneu/i, 'auto'], [/épicerie|acheter/i, 'panier'], [/pyjama|dodo|coucher/i, 'lune']
 ];
-const iconePour = tache => tache.ico || (MOTS_CLES.find(([re]) => re.test(tache.t)) || [, 'coche'])[1];
+const iconePour = tache => tache.ico || (MOTS_CLES.find(([re]) => re.test(tache.t)) || [, 'puce'])[1];
 
 /* L'ÉPICERIE PAR RAYONS.
    ORDRE_RAYONS : l'ordre dans lequel on marche dans le magasin (change-le pour ton épicerie!).
@@ -293,7 +294,13 @@ function taches(){
        <button class="vider ${viderArchive ? 'confirmer' : ''}" data-vider-archive>${viderArchive ? 'Confirmer?' : 'Vider l’archive'}</button>` : ''}`;
 }
 let archiveOuverte = false, viderArchive = false;
-const dateCourte = iso => iso ? new Date(iso).toLocaleDateString('fr-CA', {day: 'numeric', month: 'short'}) : '';
+// Dans l'archive : « auj. 14 h 05 » pour aujourd'hui (pour retrouver ce qu'on vient de cocher), sinon « 7 déc. »
+const dateCourte = iso => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (d.toDateString() === new Date().toDateString()) return 'auj. ' + d.toLocaleTimeString('fr-CA', {hour: '2-digit', minute: '2-digit'});
+  return d.toLocaleDateString('fr-CA', {day: 'numeric', month: 'short'});
+};
 document.addEventListener('click', e => {
   if (e.target.closest('[data-archive-ouvrir]')){ archiveOuverte = !archiveOuverte; viderArchive = false; taches(); return; }
   if (!e.target.closest('[data-vider-archive]')) return;
