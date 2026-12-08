@@ -3,8 +3,9 @@
    Stratégie « réseau d'abord » : s'il y a Internet, on prend toujours la version
    la plus récente (tes changements apparaissent tout de suite) et on la recopie.
    Sans Internet, on sert la dernière copie gardée.
-   Astuce : change le numéro de VERSION pour repartir avec une copie propre. */
-const VERSION = 'cc-v5';
+   Astuce : change le numéro de VERSION pour repartir avec une copie propre.
+   Change aussi le ?v= des fichiers dans index.html : le téléphone sait alors que ce sont des nouveaux fichiers. */
+const VERSION = 'cc-v6';
 const FICHIERS = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/google.js', 'js/assistant.js', 'manifest.webmanifest', 'icones/icone-192.png'];
 
 self.addEventListener('install', e => {
