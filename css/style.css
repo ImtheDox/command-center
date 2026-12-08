@@ -318,3 +318,29 @@ form[data-form="taches"].pour-hugo .nb-etoiles{display:flex}
 .modif-recette input,.modif-recette textarea{width:100%;box-sizing:border-box;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);color:var(--ink);font:inherit;font-size:16px}
 .modif-recette textarea{resize:vertical;line-height:1.4}
 .champs-infos{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+/* Recettes : cette semaine */
+.planifier,.deja-semaine{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:4px 0 14px;padding:10px 12px;border-radius:12px;background:var(--soft);font-weight:600}
+.planifier .i,.deja-semaine .i{width:18px;height:18px;color:var(--s-recettes)}
+.planifier select,.entete-semaine select{min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit}
+.deja-semaine button{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit}
+.semaine{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.carte-semaine{border:1px solid var(--line);border-left:4px solid var(--s-recettes);border-radius:14px;padding:12px;display:grid;gap:10px}
+.entete-semaine{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.titre-semaine{flex:1 1 200px;display:grid;gap:2px;text-align:left;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;padding:0}
+.jour-semaine{font-size:13px;color:var(--s-recettes);font-weight:700;text-transform:none}
+.titre-semaine .lbl{font-size:17px;font-weight:600}
+.actions-semaine{display:flex;gap:8px;flex-wrap:wrap}
+.actions-semaine button{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-weight:600}
+.actions-semaine .i{width:18px;height:18px}
+.actions-semaine [data-faite]{border-color:#5fc48a;color:#7fd6a0}
+.actions-semaine .retirer-semaine{margin-left:auto;color:var(--muted)}
+.choix-ingredients{background:var(--soft);border-radius:12px;padding:10px 12px}
+.choix-ingredients ul{margin:6px 0 10px;padding:0;list-style:none;display:grid;gap:2px}
+.groupe-ing{font-size:13px;color:var(--muted);margin-top:6px}
+.ing-choix{display:flex;align-items:center;gap:10px;min-height:40px}
+.ing-choix input{width:22px;height:22px;accent-color:var(--s-recettes)}
+.ing-choix small{color:var(--muted);margin-left:auto}
+.choix-ingredients .ok{min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font:inherit;font-weight:700}
+.choix-ingredients .ok:disabled{opacity:.4}
+.bandeau-ok{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#1f3a2a;color:#b8f0cc;font-weight:600}
+.bandeau-ok .i{width:18px;height:18px}

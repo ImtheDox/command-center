@@ -294,6 +294,7 @@ function ecouteurGoogle(quoi, liste, x){
     x.attente = envoyer(async () => {
       const corps = {title: x.t};
       if (x.etoiles) corps.notes = `${x.etoiles} étoiles`;   // pour les tâches d'Hugo
+      if (liste === 'epicerie' && x.rayon) corps.notes = x.notes = `Rayon : ${x.rayon}`;   // ex. ingrédients d'une recette
       const t = await tasksDe(p, `lists/${listeId}/tasks`, {method: 'POST', body: JSON.stringify(corps)});
       x.id = t.id;
     });

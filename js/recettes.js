@@ -16,10 +16,20 @@ let ajoutOuvert = false, journalAjout = [], supprimerRecette = null, enModificat
 /* Les étiquettes : surtout l'ingrédient principal (c'est ce qu'on cherche en ouvrant le frigo). */
 const ETIQUETTES = ['poulet', 'bœuf', 'porc', 'poisson', 'fruits de mer', 'végé', 'œufs', 'pâtes', 'soupe', 'salade', 'déjeuner', 'dessert', 'collation'];
 
+/* Titres uniformes : seulement une majuscule au début (« CHOP SUEY VÉGÉTARIEN » → « Chop suey végétarien »). */
+const titreUniforme = t => { const m = String(t || '').trim().toLocaleLowerCase('fr-CA'); return m.charAt(0).toLocaleUpperCase('fr-CA') + m.slice(1); };
+
 /* ---------- Lire et sauvegarder (par le relais) ---------- */
 async function chargerRecettes(){
-  if (!session() || enModification) return;   // on ne redessine pas pendant qu'on modifie
-  try { remplacerRecettes(await relais('/recettes')); } catch (e) { /* on garde ce qu'on a */ }
+  if (!session() || enModification || ingredientsOuverts) return;   // on ne redessine pas pendant qu'on modifie ou qu'on coche
+  try { remplacerRecettes(await relais('/recettes')); } catch (e) { return; /* on garde ce qu'on a */ }
+  // Une seule fois : on uniformise les titres des recettes déjà au catalogue.
+  if (!localStorage.getItem('cc-titres-uniformes')){
+    try {
+      for (const r of RECETTES.filter(r => r.titre !== titreUniforme(r.titre))) await sauverRecette({modif: {...r, titre: titreUniforme(r.titre)}});
+      localStorage.setItem('cc-titres-uniformes', '1');
+    } catch (e) {}
+  }
 }
 function remplacerRecettes(liste){ RECETTES.length = 0; RECETTES.push(...liste); recettes(); barre(); }
 async function sauverRecette(op){ remplacerRecettes(await relais('/recettes', {method: 'POST', body: JSON.stringify(op)})); }
@@ -59,11 +69,8 @@ function recettes(){
   if (r) { zone.innerHTML = ficheRecette(r); return; }
   const onglets = `<div class="tabs" role="tablist">
       <button role="tab" data-onglet-recettes="catalogue" aria-selected="${ongletRecettes === 'catalogue'}">Catalogue <span>${RECETTES.length}</span></button>
-      <button role="tab" data-onglet-recettes="semaine" aria-selected="${ongletRecettes === 'semaine'}">Cette semaine</button></div>`;
-  if (ongletRecettes === 'semaine'){
-    zone.innerHTML = onglets + `<p class="note vide-recettes">Bientôt : choisis une recette du catalogue et touche « Je la fais cette semaine ». Elle apparaîtra ici, et ses ingrédients pourront aller dans l’épicerie.</p>`;
-    return;
-  }
+      <button role="tab" data-onglet-recettes="semaine" aria-selected="${ongletRecettes === 'semaine'}">Cette semaine <span>${RECETTES.filter(x => x.planifiee).length}</span></button></div>`;
+  if (ongletRecettes === 'semaine'){ zone.innerHTML = onglets + vueSemaine(); return; }
   const trouvees = trouverRecettes();
   const utilisees = ETIQUETTES.filter(e => RECETTES.some(x => (x.etiquettes || []).includes(e)));
   zone.innerHTML = onglets + `
@@ -100,12 +107,78 @@ function ficheRecette(r){
       <button data-imprimer>Imprimer / PDF</button>
       <button class="supprimer ${conf ? 'conf' : ''}" data-supprimer-recette="${esc(r.id)}">${conf ? 'Supprimer?' : icone('poubelle')}</button>
     </div>
+    ${r.planifiee
+      ? `<p class="deja-semaine">${icone('agenda')}Prévue cette semaine${r.planifiee.jour ? ' : ' + nomJour(r.planifiee.jour) : ''}. <button data-onglet-recettes="semaine">Voir la semaine</button></p>`
+      : `<div class="planifier">${icone('agenda')}<span>Je la fais cette semaine :</span>${choixJour('', `data-planifier="${esc(r.id)}"`)}</div>`}
     ${contenuRecette(r)}
     <form class="etiquettes-recette" data-etiquettes-de="${esc(r.id)}">
       <input name="etiquettes" value="${esc((r.etiquettes || []).join(', '))}" aria-label="Étiquettes (séparées par des virgules)" placeholder="Étiquettes : poulet, végé…">
       <button>Enregistrer</button></form>
   </div>`;
 }
+/* ---------- Cette semaine ----------
+   Une recette choisie porte « planifiee : {jour} » (jour = '2026-12-10', ou '' pour « pas de jour précis »).
+   Quand elle est faite, on la coche : elle quitte la semaine et garde la date (« faite le … ») au catalogue. */
+const jourISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const nomJour = iso => { const d = new Date(iso + 'T12:00'); const j = d.toLocaleDateString('fr-CA', {weekday: 'long', day: 'numeric', month: 'short'});
+  return iso === jourISO(new Date()) ? 'ce soir' : j.charAt(0).toUpperCase() + j.slice(1); };
+function choixJour(actuel, attributs){
+  const jours = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return jourISO(d); });
+  if (actuel && !jours.includes(actuel)) jours.unshift(actuel);
+  return `<select ${attributs} aria-label="Quel jour?"><option value="">${actuel === undefined ? '' : 'Choisir le jour…'}</option>
+    <option value="aucun" ${actuel === 'aucun' ? 'selected' : ''}>Pas de jour précis</option>
+    ${jours.map(j => `<option value="${j}" ${j === actuel ? 'selected' : ''}>${nomJour(j)}</option>`).join('')}</select>`;
+}
+let ingredientsOuverts = null;          // l'id de la recette dont on choisit les ingrédients
+const coches = {};                      // id de recette → ensemble des ingrédients décochés (« je l'ai déjà »)
+function vueSemaine(){
+  const prevues = RECETTES.filter(r => r.planifiee)
+    .sort((a, b) => (a.planifiee.jour || '9999').localeCompare(b.planifiee.jour || '9999'));
+  if (!prevues.length) return `<p class="note vide-recettes">Rien de prévu. Ouvre une recette du catalogue et choisis « Je la fais cette semaine ».</p>`;
+  return `<ul class="semaine">${prevues.map(r => `<li class="carte-semaine">
+      <div class="entete-semaine">
+        <button class="titre-semaine" data-recette="${esc(r.id)}"><span class="jour-semaine">${r.planifiee.jour ? nomJour(r.planifiee.jour) : 'Pas de jour précis'}</span>
+          <span class="lbl">${esc(r.titre)}</span></button>
+        ${choixJour(r.planifiee.jour || 'aucun', `data-changer-jour="${esc(r.id)}"`)}
+      </div>
+      <div class="actions-semaine">
+        <button data-ingredients="${esc(r.id)}" aria-expanded="${ingredientsOuverts === r.id}">${icone('panier')}Ingrédients → épicerie${r.planifiee.envoye ? ' ✓' : ''}</button>
+        <button data-faite="${esc(r.id)}">${icone('coche')}Faite!</button>
+        <button class="retirer-semaine" data-retirer-semaine="${esc(r.id)}" aria-label="Retirer de la semaine">${icone('x')}</button>
+      </div>
+      ${ingredientsOuverts === r.id ? choixIngredients(r) : ''}
+    </li>`).join('')}</ul>`;
+}
+// Un aliment déjà dans l'épicerie (pas encore acheté)? Alors il part décoché.
+const dejaEpicerie = ing => EPICERIE.some(x => !x.fait && normal(x.t).includes(normal(ing.aliment || ing.texte)));
+function choixIngredients(r){
+  const non = coches[r.id] || (coches[r.id] = new Set(ingredientsDe(r).map((i, n) => dejaEpicerie(i) ? n : -1).filter(n => n >= 0)));
+  let n = -1;
+  const lignes = (r.groupes || []).map(g => `${g.nom ? `<li class="groupe-ing">${esc(g.nom)}</li>` : ''}${g.ingredients.map(i => { n++;
+    return `<li><label class="ing-choix"><input type="checkbox" data-ing="${n}" data-de="${esc(r.id)}" ${non.has(n) ? '' : 'checked'}>
+      <span>${esc(i.texte)}</span>${dejaEpicerie(i) ? '<small>déjà dans l’épicerie</small>' : ''}</label></li>`; }).join('')}`).join('');
+  const total = ingredientsDe(r).length - non.size;
+  return `<div class="choix-ingredients"><p class="note">Décoche ce que tu as déjà.</p><ul>${lignes}</ul>
+    <button class="ok" data-envoyer-epicerie="${esc(r.id)}" ${total ? '' : 'disabled'}>Ajouter ${total} à l’épicerie</button></div>`;
+}
+// « 1 contenant (475 g) de ricotta » → « Ricotta (475 g) ». Les doublons s'additionnent : « Mozzarella râpée (1 tasse + 1 tasse) ».
+function versEpicerie(r){
+  const non = coches[r.id] || new Set(), parAliment = new Map();
+  ingredientsDe(r).forEach((i, n) => {
+    if (non.has(n)) return;
+    const nom = titreUniforme(i.aliment || i.texte), cle = normal(nom);
+    const e = parAliment.get(cle) || {nom, quantites: [], rayon: i.rayon};
+    if (i.quantite) e.quantites.push(i.quantite);
+    parAliment.set(cle, e);
+  });
+  let ajoutes = 0;
+  for (const e of parAliment.values()){
+    const x = {t: e.nom + (e.quantites.length ? ` (${e.quantites.join(' + ')})` : ''), rayon: ORDRE_RAYONS.includes(e.rayon) ? e.rayon : undefined};
+    EPICERIE.push(x); signaler('ajout', 'epicerie', x); ajoutes++;
+  }
+  return ajoutes;
+}
+
 /* Modifier une recette : tout est en texte simple.
    Ingrédients : une ligne par ingrédient ; une ligne qui commence par « ## » commence un groupe (ex. « ## Sauce »).
    Étapes : une ligne par étape. */
@@ -171,6 +244,30 @@ document.addEventListener('click', e => {
   if (t.closest('[data-modifier-recette]')){ enModification = true; recettes(); return; }
   if (t.closest('[data-annuler-recette]')){ enModification = false; recettes(); return; }
   if (t.closest('[data-imprimer]')){ imprimerRecette(); return; }
+  const ing = t.closest('[data-ingredients]');
+  if (ing){ ingredientsOuverts = ingredientsOuverts === ing.dataset.ingredients ? null : ing.dataset.ingredients; recettes(); return; }
+  const env = t.closest('[data-envoyer-epicerie]');
+  if (env){
+    const r = RECETTES.find(x => x.id === env.dataset.envoyerEpicerie), n = versEpicerie(r);
+    ingredientsOuverts = null; delete coches[r.id];
+    r.planifiee = {...r.planifiee, envoye: true};
+    journalSemaine(`${n} ingrédient${n > 1 ? 's' : ''} de « ${r.titre} » ajouté${n > 1 ? 's' : ''} à l’épicerie.`);
+    tout(); sauverRecette({modif: r}).catch(err => alerteRecette(err));
+    return;
+  }
+  const faite = t.closest('[data-faite]');
+  if (faite){
+    const r = RECETTES.find(x => x.id === faite.dataset.faite);
+    r.planifiee = null; r.faiteLe = new Date().toISOString();
+    sauverRecette({modif: r}).catch(err => alerteRecette(err));
+    return;
+  }
+  const ret = t.closest('[data-retirer-semaine]');
+  if (ret){
+    const r = RECETTES.find(x => x.id === ret.dataset.retirerSemaine);
+    r.planifiee = null; sauverRecette({modif: r}).catch(err => alerteRecette(err));
+    return;
+  }
   const sup = t.closest('[data-supprimer-recette]');
   if (sup){
     const id = sup.dataset.supprimerRecette;
@@ -212,11 +309,31 @@ document.addEventListener('submit', e => {
   }
 });
 document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.matches('[data-planifier], [data-changer-jour]') && el.value){
+    const r = RECETTES.find(x => x.id === (el.dataset.planifier || el.dataset.changerJour));
+    r.planifiee = {...(r.planifiee || {}), jour: el.value === 'aucun' ? '' : el.value};
+    if (el.dataset.planifier){ ongletRecettes = 'semaine'; recetteOuverte = null; ingredientsOuverts = r.id; }
+    sauverRecette({modif: r}).catch(err => alerteRecette(err));
+    return;
+  }
+  if (el.matches('[data-ing]')){
+    const non = coches[el.dataset.de];
+    el.checked ? non.delete(+el.dataset.ing) : non.add(+el.dataset.ing);
+    const b = el.closest('.choix-ingredients').querySelector('[data-envoyer-epicerie]'), total = el.closest('ul').querySelectorAll('[data-ing]:checked').length;
+    b.textContent = `Ajouter ${total} à l’épicerie`; b.disabled = !total;
+    return;
+  }
   if (!e.target.matches('[data-fichiers]')) return;
   const fichiers = [...e.target.files];
   e.target.value = '';
   if (fichiers.length) ajouterDepuis(fichiers.map(f => ({nom: f.name, fichier: f})));
 });
+function journalSemaine(txt){
+  const zone = $('zoneRecettes'); recettes();
+  zone.insertAdjacentHTML('afterbegin', `<p class="bandeau-ok">${icone('coche')}${esc(txt)}</p>`);
+  setTimeout(() => zone.querySelector('.bandeau-ok')?.remove(), 5000);
+}
 function alerteRecette(err){ journalAjout.push({etat: 'erreur', txt: 'Oups : ' + err.message}); ajoutOuvert = true; recettes(); }
 
 /* ---------- Ajouter : Gemini lit la photo, le PDF ou le texte ---------- */
@@ -345,6 +462,7 @@ async function ajouterDepuis(sources){
       const faits = [];
       for (const r of trouvees){
         if (RECETTES.some(x => normal(x.titre) === normal(r.titre))){ faits.push(`« ${r.titre} » est déjà dans le catalogue`); continue; }
+        r.titre = titreUniforme(r.titre);
         Object.assign(r, {id: crypto.randomUUID(), source: s.texte ? 'texte' : s.fichier.type === 'application/pdf' ? 'pdf' : 'photo', ajouteLe: new Date().toISOString()});
         await sauverRecette({ajout: r});
         faits.push(`« ${r.titre} » ajoutée`);

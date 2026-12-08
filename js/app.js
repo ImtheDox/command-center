@@ -513,7 +513,7 @@ const SECTIONS = [
   {id:'epicerie', nom:'Épicerie', ico:'panier', compte: () => EPICERIE.filter(x => !x.fait).length},
   {id:'commissions', nom:'Commissions', ico:'auto', compte: () => COMMISSIONS.filter(x => !x.fait).length},
   {id:'prix', nom:'Prix', ico:'cadeau', compte: () => banque},
-  {id:'recettes', nom:'Recettes', ico:'assiette', compte: () => typeof RECETTES === 'undefined' ? 0 : RECETTES.length}
+  {id:'recettes', nom:'Recettes', ico:'assiette', compte: () => typeof RECETTES === 'undefined' ? 0 : RECETTES.filter(r => r.planifiee).length}
 ];
 /* Sur le cell, la barre a 5 places : les sections moins visitées vont dans « Plus ». */
 const DANS_PLUS = ['recettes', 'prix'];
@@ -527,7 +527,7 @@ function barre(){
       `<button data-vue="${x.id}" style="--s:var(--s-${x.id})">${icone(x.ico)}${x.nom}<b>${x.compte()}</b></button>`).join('')}</div>` : '');
   document.querySelectorAll('[data-carte]').forEach(c => c.classList.toggle('vue', c.dataset.carte === vue));
   // Le nombre affiché sur les tuiles (ex. « 5 articles »)
-  const mots = {agenda:'aujourd\u2019hui', taches:'à faire', epicerie:'articles', commissions:'à faire', prix: MONNAIE.nom + ' pour Hugo', recettes:'recettes'};
+  const mots = {agenda:'aujourd\u2019hui', taches:'à faire', epicerie:'articles', commissions:'à faire', prix: MONNAIE.nom + ' pour Hugo', recettes:'cette semaine'};
   SECTIONS.forEach(x => document.querySelectorAll(`[data-nb="${x.id}"]`).forEach(el => el.textContent = `${x.compte()} ${mots[x.id]}`));
 }
 $('barre').addEventListener('click', e => {
