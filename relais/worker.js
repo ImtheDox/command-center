@@ -30,6 +30,9 @@ const ORIGINE = 'https://imthedox.github.io';
 const UN_AN = 365 * 24 * 3600;
 // Les modèles Gemini essayés, dans l'ordre : si le premier est débordé, on passe au suivant.
 const MODELES_GEMINI = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+// Pour lire une recette (photo, PDF, texte) : recopier n'a pas besoin d'un « gros cerveau ».
+// On commence par les modèles légers et rapides, et on leur demande de peu réfléchir.
+const MODELES_RECETTE = ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-3.6-flash', 'gemini-2.5-flash-lite'];
 
 export default {
   async fetch(req, env){
@@ -44,7 +47,7 @@ export default {
       if (!moi) return cors(json({erreur: 'Pas connecté'}, 401));
 
       // ?long=1 : lire une photo ou un PDF de recette prend plus de temps qu'une phrase.
-      if (url.pathname === '/gemini' && req.method === 'POST') return cors(await gemini(req, env, url.searchParams.has('long') ? 45000 : 9000));
+      if (url.pathname === '/gemini' && req.method === 'POST') return cors(await (url.searchParams.has('long') ? gemini(req, env, 40000, MODELES_RECETTE, true) : gemini(req, env)));
       if (url.pathname === '/recettes') return cors(await recettes(req, env));
       if (url.pathname === '/banque') return cors(await banque(req, env));
       if (url.pathname === '/moi') return cors(json({personne: moi, connectes: await connectes(env)}));
@@ -147,68 +150,47 @@ async function relayer(req, env, personne, chemin){
 /* ---------- L'assistant : transmettre la demande à Gemini ----------
    La clé Gemini reste ici, dans le coffre. L'appli envoie la phrase et la
    liste des « outils » ; Gemini répond quel outil utiliser. */
-async function gemini(req, env, delai = 9000){
+async function gemini(req, env, delai = 9000, modeles = MODELES_GEMINI, peuReflechir = false){
   if (!env.GEMINI_API_KEY) throw erreur('La clé GEMINI_API_KEY manque dans Cloudflare.', 500);
-  const corps = await req.text();
+  const brut = await req.text();
   const essais = [];   // ce qui s'est passé avec chaque modèle (pour comprendre une panne)
-  for (const modele of MODELES_GEMINI){
+  const appeler = async (modele, corps) => {
     const debut = Date.now();
     try {
       const rep = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modele}:generateContent`, {
         method: 'POST',
         headers: {'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY},
         body: corps,
-        signal: AbortSignal.timeout(delai)   // 9 secondes maximum par modèle (45 pour une recette)
+        signal: AbortSignal.timeout(delai)   // 9 secondes maximum par modèle (40 pour une recette)
       });
-      const texte = await rep.text();
-      const duree = ((Date.now() - debut) / 1000).toFixed(1) + ' s';
+      const texte = await rep.text(), duree = ((Date.now() - debut) / 1000).toFixed(1) + ' s';
       console.log('gemini', modele, rep.status, duree);
-      if (rep.ok) return new Response(texte, {status: 200, headers: {'Content-Type': 'application/json'}});
-      let detail = rep.status;
-      try { detail = rep.status + ' ' + JSON.parse(texte).error.message.slice(0, 120); } catch (e) {}
-      essais.push(`${modele} : ${detail} (${duree})`);
-      // Une erreur qui ne vient pas du modèle (clé, demande mal formée) : inutile d'essayer les autres.
-      if (![503, 429, 404, 500].includes(rep.status)) break;
+      let message = '';
+      try { message = JSON.parse(texte).error.message.slice(0, 120); } catch (e) {}
+      return {statut: rep.status, texte, message, duree};
     } catch (e) {
       console.log('gemini', modele, 'délai dépassé ou réseau', e.name);
-      essais.push(`${modele} : pas de réponse après ${delai / 1000} s`);
+      return {statut: 0, message: `pas de réponse après ${delai / 1000} s`, duree: ''};
     }
+  };
+  for (const modele of modeles){
+    let corps = brut;
+    if (peuReflechir){   // « réfléchis peu » : plus rapide et moins cher
+      const c = JSON.parse(brut);
+      c.generationConfig = {...(c.generationConfig || {}), thinkingConfig: {thinkingLevel: 'low'}};
+      corps = JSON.stringify(c);
+    }
+    let r = await appeler(modele, corps);
+    // Le réglage « réfléchis peu » refusé par ce modèle : on réessaie sans.
+    if (r.statut === 400 && peuReflechir && /think/i.test(r.message)) r = await appeler(modele, brut);
+    // « Débordé » (503) : on attend 2 secondes et on réessaie une fois le même modèle.
+    if (r.statut === 503 && peuReflechir){ await new Promise(ok => setTimeout(ok, 2000)); r = await appeler(modele, corps); }
+    if (r.statut === 200) return new Response(r.texte, {status: 200, headers: {'Content-Type': 'application/json'}});
+    essais.push(`${modele} : ${r.statut ? r.statut + ' ' : ''}${r.message}${r.duree ? ' (' + r.duree + ')' : ''}`);
+    // Une erreur qui ne vient pas du modèle (clé, demande mal formée) : inutile d'essayer les autres.
+    if (r.statut && ![503, 429, 404, 500].includes(r.statut)) break;
   }
   return json({erreur: 'Gemini : ' + essais.join(' · ')}, 502);
-}
-
-/* ---------- La banque d'étoiles d'Hugo ----------
-   Le solde n'est PAS gardé ici : l'appli le calcule avec les tâches cochées dans Google
-   (deux appareils ne peuvent donc pas se contredire). Le coffre (clé « banque ») garde seulement :
-   {depart: -35, depuis: date, acquis: étoiles des tâches archivées puis effacées,
-    prix: [{t, ico, dollars}], echanges: [{t, cout, date}], rev: numéro de version}
-   GET /banque : lire.  POST /banque, un changement à la fois :
-     {acquis: 5}            mettre de côté les étoiles de tâches qu'on efface de l'archive
-     {echange: {t, cout}}   échanger un prix
-     {prix: [...]}          la nouvelle liste de prix */
-const DEPART = {depart: -35, depuis: '2026-12-08T05:00:00Z'};   // Hugo commence le 8 décembre avec une dette de 35
-async function banque(req, env){
-  const vieux = JSON.parse(await env.BADGES.get('banque') || 'null') || {};
-  const b = {...DEPART, acquis: 0, prix: null, echanges: [], rev: 0, ...vieux};
-  delete b.etoiles;   // l'ancien compteur (il se trompait quand deux changements arrivaient en même temps)
-  if (req.method !== 'POST') return json(b);
-  const op = await req.json();
-  if (Number.isInteger(op.acquis) && Math.abs(op.acquis) <= 10000){
-    b.acquis += op.acquis;
-  } else if (op.echange){
-    const t = String(op.echange.t || '').slice(0, 80), cout = Math.round(+op.echange.cout);
-    if (!t || !(cout > 0)) throw erreur('Prix invalide', 400);
-    b.echanges.push({t, cout, date: new Date().toISOString()});
-    b.echanges = b.echanges.slice(-200);
-  } else if (Array.isArray(op.prix)){
-    b.prix = op.prix.slice(0, 50)
-      .map(x => ({t: String(x.t || '').slice(0, 80), ico: String(x.ico || 'cadeau').slice(0, 20),
-                  dollars: +x.dollars > 0 ? Math.round(+x.dollars * 100) / 100 : null}))
-      .filter(x => x.t);
-  } else throw erreur('Changement inconnu', 400);
-  b.rev += 1;
-  await env.BADGES.put('banque', JSON.stringify(b));
-  return json(b);
 }
 
 /* ---------- Le catalogue de recettes ----------

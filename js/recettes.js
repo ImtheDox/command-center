@@ -245,7 +245,7 @@ S'il y a plusieurs recettes, renvoie-les toutes. S'il n'y a aucune recette, renv
 - etiquettes : 1 à 3 parmi ${ETIQUETTES.join(', ')} selon l'ingrédient PRINCIPAL. N'utilise jamais « santé » ni « rapide ».`;
 
 async function lireAvecGemini(partie){
-  const minuteur = new AbortController(), chrono = setTimeout(() => minuteur.abort(), 100000);
+  const minuteur = new AbortController(), chrono = setTimeout(() => minuteur.abort(), 200000);   // jusqu'à 4 modèles essayés
   try {
     const rep = await relais('/gemini?long=1', {method: 'POST', signal: minuteur.signal, body: JSON.stringify({
       systemInstruction: {parts: [{text: CONSIGNES_RECETTE}]},
