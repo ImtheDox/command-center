@@ -127,7 +127,7 @@ function formulaireRecette(r){
   </form>`;
 }
 // « 1 ½ tasse de lait » → quantité « 1 ½ tasse », aliment « lait » (assez bon pour chercher et classer).
-const UNITES = /^(?:[\d\s.,½¼¾⅓⅔\/-]+)?\s*(?:\([^)]*\)\s*)?(?:c\. à (?:thé|soupe|table)|tasses?|ml|l|g|kg|lb|oz|gousses?|pincées?|boîtes?|pots?|sacs?|contenants?|paquets?|tranches?|bottes?)?\.?\s*(?:\([^)]*\)\s*)?(?:de |d['’])?/i;
+const UNITES = /^(?:[\d\s.,½¼¾⅓⅔\/-]+)?\s*(?:\([^)]*\)\s*)?(?:(?:c\. à (?:thé|soupe|table)|tasses?|ml|l|g|kg|lb|oz|gousses?|pincées?|boîtes?|pots?|sacs?|contenants?|paquets?|tranches?|bottes?)(?![a-zà-ÿ]))?\.?\s*(?:\([^)]*\)\s*)?(?:de |d['’])?/i;
 function lireIngredients(texte, anciens){
   const groupes = [];
   let g = {nom: '', ingredients: []};
@@ -242,46 +242,69 @@ S'il y a plusieurs recettes, renvoie-les toutes. S'il n'y a aucune recette, renv
 - quantite : la quantité seule (ex. « 475 g », « 2 », « ½ tasse »).
 - rayon : le rayon d'épicerie le plus probable parmi la liste.
 - etapes : une étape par élément, sans numéro au début. Ignore les lignes qui ne font pas partie de la recette.
-- etiquettes : 1 à 3 parmi ${ETIQUETTES.join(', ')} selon l'ingrédient PRINCIPAL. N'utilise jamais « santé » ni « rapide ».`;
+- etiquettes : 1 à 3 parmi ${ETIQUETTES.join(', ')} selon l'ingrédient PRINCIPAL. N'utilise jamais « santé » ni « rapide ».
+Réponds UNIQUEMENT avec du JSON de cette forme exacte (mêmes noms de champs) :
+{"recettes":[{"titre":"...","portions":"6","temps":"50 min","cuisson":"four 375 °F","ustensiles":"...","etiquettes":["pâtes"],
+"groupes":[{"nom":"Farce","ingredients":[{"texte":"1 contenant (475 g) de ricotta","aliment":"ricotta","quantite":"475 g","rayon":"Produits laitiers et œufs"}]}],
+"etapes":["Préchauffer le four à 375 °F.","..."],"notes":""}]}`;
 
 /* Gemini ne renvoie pas toujours exactement la même forme : on la remet d'aplomb.
    (ingrédients en simple texte, groupes absents, étapes en objets, etc.) */
-const enTexte = x => typeof x === 'string' ? x : x && (x.texte || x.text || x.description || x.etape || x.nom) || '';
+const enTexte = x => typeof x === 'string' ? x : !x ? '' :
+  x.texte || x.text || x.ligne || x.description || x.etape || x.instruction ||
+  [x.quantite || x.quantity || x.qte || x.amount, x.unite || x.unit, x.aliment || x.nom || x.name || x.item || x.ingredient].filter(Boolean).join(' ');
+// Le premier champ qui existe parmi plusieurs noms possibles (français, anglais, avec ou sans accents).
+const premier = (o, ...noms) => { for (const n of noms) if (o && o[n] != null && o[n] !== '') return o[n]; };
+const LISTE_INGS = ['ingredients', 'ingrédients', 'items', 'liste', 'elements'];
 function nettoyerRecette(r){
   r = r || {};
-  let groupes = r.groupes || r.groupes_ingredients || r.sections;
-  if (!Array.isArray(groupes)) groupes = [{nom: '', ingredients: r.ingredients || r['ingrédients'] || []}];
+  let groupes = premier(r, 'groupes', 'groupes_ingredients', 'groupesIngredients', 'sections', 'ingredient_groups', 'ingredientGroups');
+  const ingsDirects = premier(r, ...LISTE_INGS);
+  if (!Array.isArray(groupes)){
+    // Les ingrédients peuvent aussi être un objet {"Farce": [...], "Sauce": [...]} ou une liste simple.
+    if (ingsDirects && !Array.isArray(ingsDirects) && typeof ingsDirects === 'object')
+      groupes = Object.entries(ingsDirects).map(([nom, ingredients]) => ({nom, ingredients}));
+    else groupes = [{nom: '', ingredients: ingsDirects || []}];
+  }
   groupes = groupes.map(g => {
-    if (typeof g === 'string' || !Array.isArray(g.ingredients || g['ingrédients'] || g.items)) return null;
-    const lignes = (g.ingredients || g['ingrédients'] || g.items).map(i => typeof i === 'string' ? {texte: i} : i).filter(i => enTexte(i));
-    const ingredients = lignes.map(i => {
+    const liste = typeof g === 'object' && premier(g, ...LISTE_INGS);
+    if (!Array.isArray(liste)) return null;
+    const ingredients = liste.map(i => typeof i === 'string' ? {texte: i} : i).filter(i => enTexte(i)).map(i => {
       const texte = enTexte(i).trim(), devine = lireIngredients(texte, [])[0]?.ingredients[0] || {};
-      return {texte, aliment: i.aliment || devine.aliment || texte, quantite: i.quantite || devine.quantite || '',
-              rayon: ORDRE_RAYONS.includes(i.rayon) ? i.rayon : rayonDe({t: i.aliment || devine.aliment || texte})};
+      const aliment = premier(i, 'aliment', 'name', 'nom', 'item', 'ingredient') || devine.aliment || texte;
+      return {texte, aliment, quantite: String(premier(i, 'quantite', 'quantity', 'qte') || devine.quantite || ''),
+              rayon: ORDRE_RAYONS.includes(i.rayon) ? i.rayon : rayonDe({t: aliment})};
     });
-    return {nom: enTexte(g.nom || g.titre || ''), ingredients};
+    return {nom: enTexte(premier(g, 'nom', 'titre', 'name', 'title') || ''), ingredients};
   }).filter(g => g && g.ingredients.length);
-  const etapes = (Array.isArray(r.etapes) ? r.etapes : Array.isArray(r['étapes']) ? r['étapes'] : String(r.etapes || r.instructions || '').split('\n'))
-    .map(e => enTexte(e).replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean);
-  const champ = n => typeof r[n] === 'string' ? r[n] : r[n] != null ? String(r[n]) : '';
-  return {titre: champ('titre') || champ('title'), portions: champ('portions'), temps: champ('temps'), cuisson: champ('cuisson'),
-          ustensiles: Array.isArray(r.ustensiles) ? r.ustensiles.join(', ') : champ('ustensiles'), notes: champ('notes'),
-          etiquettes: (Array.isArray(r.etiquettes) ? r.etiquettes : []).map(x => String(x).toLowerCase()), groupes, etapes};
+  const brutes = premier(r, 'etapes', 'étapes', 'instructions', 'steps', 'directions', 'preparation', 'préparation');
+  const etapes = (Array.isArray(brutes) ? brutes : String(brutes || '').split('\n'))
+    .map(e => enTexte(e).replace(/^\s*(?:étape\s*)?\d+\s*[.):-]\s*/i, '').trim()).filter(Boolean);
+  const champ = (...noms) => { const v = premier(r, ...noms); return Array.isArray(v) ? v.join(', ') : v != null ? String(v) : ''; };
+  const tags = premier(r, 'etiquettes', 'étiquettes', 'tags');
+  return {titre: champ('titre', 'title', 'nom', 'name'), portions: champ('portions', 'servings', 'rendement'),
+          temps: champ('temps', 'temps_total', 'tempsTotal', 'total_time', 'time'), cuisson: champ('cuisson', 'temperature', 'température'),
+          ustensiles: champ('ustensiles', 'equipment', 'materiel', 'matériel'), notes: champ('notes', 'note'),
+          etiquettes: (Array.isArray(tags) ? tags : []).map(x => String(x).toLowerCase()), groupes, etapes};
 }
 
-async function lireAvecGemini(partie){
+async function lireAvecGemini(partie, avecSchema = true){
   const minuteur = new AbortController(), chrono = setTimeout(() => minuteur.abort(), 200000);   // jusqu'à 4 modèles essayés
   try {
     const rep = await relais('/gemini?long=1', {method: 'POST', signal: minuteur.signal, body: JSON.stringify({
       systemInstruction: {parts: [{text: CONSIGNES_RECETTE}]},
       contents: [{role: 'user', parts: [partie, {text: 'Transcris la ou les recettes.'}]}],
-      generationConfig: {responseMimeType: 'application/json', responseSchema: SCHEMA_RECETTE}
+      generationConfig: avecSchema ? {responseMimeType: 'application/json', responseSchema: SCHEMA_RECETTE} : {responseMimeType: 'application/json'}
     })});
     const texte = (rep.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('')
       .replace(/^\s*```(?:json)?|```\s*$/g, '');
     const lu = JSON.parse(texte);
-    const liste = Array.isArray(lu) ? lu : lu.recettes || (lu.titre ? [lu] : []);
-    return liste.map(nettoyerRecette).filter(r => r.titre);
+    const liste = Array.isArray(lu) ? lu : premier(lu, 'recettes', 'recipes') || (premier(lu, 'titre', 'title') ? [lu] : []);
+    const propres = liste.map(nettoyerRecette).filter(r => r.titre);
+    // Une recette sans ingrédients NI étapes : la lecture a raté. On montre le début de la réponse pour comprendre.
+    if (propres.length && propres.every(r => !r.groupes.length && !r.etapes.length))
+      throw new Error('réponse incomplète de Gemini : ' + texte.slice(0, 200));
+    return propres;
   } catch (err) {
     if (err.name === 'AbortError') throw new Error('Gemini a mis trop de temps.');
     throw err;
@@ -313,7 +336,11 @@ async function ajouterDepuis(sources){
       const el = document.querySelector('.journal-ajout .encours'); if (el) el.textContent = ligne.txt;
     }, 1000);
     try {
-      const trouvees = await lireAvecGemini(await versPartie(s));
+      const partie = await versPartie(s);
+      let trouvees;
+      // Si la 1re lecture revient incomplète, on réessaie une fois sans le « moule » (le schéma).
+      try { trouvees = await lireAvecGemini(partie); }
+      catch (err) { if (!/incomplète/.test(err.message)) throw err; trouvees = await lireAvecGemini(partie, false); }
       if (!trouvees.length){ Object.assign(ligne, {etat: 'erreur', txt: `${s.nom} : aucune recette trouvée.`}); continue; }
       const faits = [];
       for (const r of trouvees){
