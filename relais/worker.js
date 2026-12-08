@@ -32,7 +32,7 @@ const UN_AN = 365 * 24 * 3600;
 const MODELES_GEMINI = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 // Pour lire une recette (photo, PDF, texte) : recopier n'a pas besoin d'un « gros cerveau ».
 // On commence par les modèles légers et rapides, et on leur demande de peu réfléchir.
-const MODELES_RECETTE = ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-3.6-flash', 'gemini-2.5-flash-lite'];
+const MODELES_RECETTE = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite'];   // (les 2.5 sont retirés par Google)
 
 export default {
   async fetch(req, env){
@@ -47,7 +47,7 @@ export default {
       if (!moi) return cors(json({erreur: 'Pas connecté'}, 401));
 
       // ?long=1 : lire une photo ou un PDF de recette prend plus de temps qu'une phrase.
-      if (url.pathname === '/gemini' && req.method === 'POST') return cors(await (url.searchParams.has('long') ? gemini(req, env, 40000, MODELES_RECETTE, true) : gemini(req, env)));
+      if (url.pathname === '/gemini' && req.method === 'POST') return cors(await (url.searchParams.has('long') ? geminiLong(req, env) : gemini(req, env)));
       if (url.pathname === '/recettes') return cors(await recettes(req, env));
       if (url.pathname === '/banque') return cors(await banque(req, env));
       if (url.pathname === '/moi') return cors(json({personne: moi, connectes: await connectes(env)}));
@@ -189,6 +189,69 @@ async function gemini(req, env, delai = 9000, modeles = MODELES_GEMINI, peuRefle
     essais.push(`${modele} : ${r.statut ? r.statut + ' ' : ''}${r.message}${r.duree ? ' (' + r.duree + ')' : ''}`);
     // Une erreur qui ne vient pas du modèle (clé, demande mal formée) : inutile d'essayer les autres.
     if (r.statut && ![503, 429, 404, 500].includes(r.statut)) break;
+  }
+  return json({erreur: 'Gemini : ' + essais.join(' · ')}, 502);
+}
+
+/* ---------- Lire une recette : Gemini « en direct » (streaming) ----------
+   Une longue recette peut prendre plus d'une minute à écrire. Au lieu d'attendre la fin en silence
+   (et de croire que le modèle est figé), on lui demande d'envoyer le texte au fur et à mesure :
+   s'il ne commence pas à répondre en 25 secondes, on passe au suivant ; s'il écrit, on le laisse finir (3 min max). */
+async function geminiLong(req, env){
+  if (!env.GEMINI_API_KEY) throw erreur('La clé GEMINI_API_KEY manque dans Cloudflare.', 500);
+  const brut = await req.json(), essais = [];
+  for (const modele of MODELES_RECETTE){
+    for (const reflexion of ['minimal', 'low', null]){   // « réfléchis le moins possible », si le modèle l'accepte
+      const corps = {...brut};
+      if (reflexion) corps.generationConfig = {...(brut.generationConfig || {}), thinkingConfig: {thinkingLevel: reflexion}};
+      const debut = Date.now(), arret = new AbortController();
+      const premierMot = setTimeout(() => arret.abort(), 25000);
+      try {
+        const rep = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modele}:streamGenerateContent?alt=sse`, {
+          method: 'POST', signal: arret.signal,
+          headers: {'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY},
+          body: JSON.stringify(corps)
+        });
+        if (!rep.ok){
+          clearTimeout(premierMot);
+          const t = await rep.text(); let message = '';
+          try { message = JSON.parse(t).error.message.slice(0, 120); } catch (e) {}
+          console.log('gemini-long', modele, reflexion, rep.status, message);
+          if (rep.status === 400 && /think/i.test(message)) continue;           // ce réglage de réflexion refusé : on essaie le suivant
+          if (rep.status === 503){ await new Promise(ok => setTimeout(ok, 2000)); }
+          essais.push(`${modele} : ${rep.status} ${message}`);
+          break;
+        }
+        // On lit le texte au fur et à mesure.
+        const lecteur = rep.body.pipeThrough(new TextDecoderStream()).getReader();
+        let tampon = '', texte = '', commence = false;
+        const limite = setTimeout(() => arret.abort(), 180000);
+        try {
+          for (;;){
+            const {value, done} = await lecteur.read();
+            if (done) break;
+            tampon += value;
+            const lignes = tampon.split('\n'); tampon = lignes.pop();
+            for (const l of lignes){
+              if (!l.startsWith('data:')) continue;
+              const morceau = JSON.parse(l.slice(5));
+              const parts = morceau.candidates?.[0]?.content?.parts || [];
+              if (!commence && parts.length){ commence = true; clearTimeout(premierMot); }
+              texte += parts.filter(p => !p.thought).map(p => p.text || '').join('');
+            }
+          }
+        } finally { clearTimeout(limite); clearTimeout(premierMot); }
+        console.log('gemini-long', modele, reflexion, 'ok', ((Date.now() - debut) / 1000).toFixed(1) + ' s', texte.length + ' car.');
+        if (texte.trim()) return json({candidates: [{content: {parts: [{text: texte}]}}], modele});
+        essais.push(`${modele} : réponse vide`);
+        break;
+      } catch (e) {
+        clearTimeout(premierMot);
+        console.log('gemini-long', modele, reflexion, 'arrêt', e.name);
+        essais.push(`${modele} : ${e.name === 'AbortError' ? 'pas commencé à répondre en 25 s (ou plus de 3 min)' : e.message}`);
+        break;
+      }
+    }
   }
   return json({erreur: 'Gemini : ' + essais.join(' · ')}, 502);
 }

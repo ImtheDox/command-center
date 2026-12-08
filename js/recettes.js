@@ -408,7 +408,7 @@ function nettoyerRecette(r){
 }
 
 async function lireAvecGemini(partie, avecSchema = true){
-  const minuteur = new AbortController(), chrono = setTimeout(() => minuteur.abort(), 200000);   // jusqu'à 4 modèles essayés
+  const minuteur = new AbortController(), chrono = setTimeout(() => minuteur.abort(), 300000);   // le relais essaie jusqu'à 3 modèles
   try {
     const rep = await relais('/gemini?long=1', {method: 'POST', signal: minuteur.signal, body: JSON.stringify({
       systemInstruction: {parts: [{text: CONSIGNES_RECETTE}]},
@@ -458,8 +458,9 @@ async function ajouterDepuis(sources){
       const partie = await versPartie(s);
       let trouvees;
       // Si la 1re lecture revient incomplète, on réessaie une fois sans le « moule » (le schéma).
-      try { trouvees = await lireAvecGemini(partie); }
-      catch (err) { if (!/incomplète/.test(err.message)) throw err; trouvees = await lireAvecGemini(partie, false); }
+      // 1er essai : réponse JSON libre (plus rapide). Si incomplète, 2e essai avec le « moule » (le schéma).
+      try { trouvees = await lireAvecGemini(partie, false); }
+      catch (err) { if (!/incomplète/.test(err.message)) throw err; trouvees = await lireAvecGemini(partie, true); }
       if (!trouvees.length){ Object.assign(ligne, {etat: 'erreur', txt: `${s.nom} : aucune recette trouvée.`}); continue; }
       const faits = [];
       for (const r of trouvees){
