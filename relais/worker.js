@@ -147,17 +147,31 @@ async function relayer(req, env, personne, chemin){
 async function gemini(req, env){
   if (!env.GEMINI_API_KEY) throw erreur('La clé GEMINI_API_KEY manque dans Cloudflare.', 500);
   const corps = await req.text();
-  let rep;
+  const essais = [];   // ce qui s'est passé avec chaque modèle (pour comprendre une panne)
   for (const modele of MODELES_GEMINI){
-    rep = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modele}:generateContent`, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY},
-      body: corps
-    });
-    // 503 = « débordé », 429 = « trop de demandes », 404 = modèle inconnu : on essaie le suivant.
-    if (![503, 429, 404].includes(rep.status)) break;
+    const debut = Date.now();
+    try {
+      const rep = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modele}:generateContent`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY},
+        body: corps,
+        signal: AbortSignal.timeout(9000)   // 9 secondes maximum par modèle
+      });
+      const texte = await rep.text();
+      const duree = ((Date.now() - debut) / 1000).toFixed(1) + ' s';
+      console.log('gemini', modele, rep.status, duree);
+      if (rep.ok) return new Response(texte, {status: 200, headers: {'Content-Type': 'application/json'}});
+      let detail = rep.status;
+      try { detail = rep.status + ' ' + JSON.parse(texte).error.message.slice(0, 120); } catch (e) {}
+      essais.push(`${modele} : ${detail} (${duree})`);
+      // Une erreur qui ne vient pas du modèle (clé, demande mal formée) : inutile d'essayer les autres.
+      if (![503, 429, 404, 500].includes(rep.status)) break;
+    } catch (e) {
+      console.log('gemini', modele, 'délai dépassé ou réseau', e.name);
+      essais.push(`${modele} : pas de réponse après 9 s`);
+    }
   }
-  return new Response(rep.body, {status: rep.status, headers: {'Content-Type': 'application/json'}});
+  return json({erreur: 'Gemini : ' + essais.join(' · ')}, 502);
 }
 
 /* ---------- Petits outils ---------- */

@@ -106,7 +106,7 @@ const FAIRE = {
 };
 
 /* ---------- Demander à Gemini ---------- */
-const ATTENTE_MAX = 30000;   // 30 secondes : après ça, on arrête d'attendre et on le dit
+const ATTENTE_MAX = 45000;   // 45 secondes : après ça, on arrête d'attendre et on le dit
 async function demanderGemini(phrase){
   const minuteur = new AbortController();
   const chrono = setTimeout(() => minuteur.abort(), ATTENTE_MAX);
@@ -118,7 +118,7 @@ async function demanderGemini(phrase){
     tools: outils()
   })});
   } catch (err) {
-    if (err.name === 'AbortError') throw new Error('Gemini n’a pas répondu après 30 secondes. Réessaie dans un moment.');
+    if (err.name === 'AbortError') throw new Error('Gemini n’a pas répondu après 45 secondes. Réessaie dans un moment.');
     throw err;
   } finally { clearTimeout(chrono); }
   const morceaux = (rep.candidates && rep.candidates[0].content && rep.candidates[0].content.parts) || [];
