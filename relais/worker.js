@@ -29,12 +29,14 @@ const GOOGLE = {
 const ORIGINE = 'https://imthedox.github.io';
 const UN_AN = 365 * 24 * 3600;
 // Les modèles Gemini essayés, dans l'ordre : si le premier est débordé, on passe au suivant.
-const MODELES_GEMINI = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+// Choix de Mikaël (8 déc. 2026) : gemini-3.5-flash-lite, pour la voix comme pour les recettes. Pas chère et rapide.
+// S'il est débordé (503), le relais attend 2 secondes et réessaie une fois. Pas d'autre modèle plus cher en secours.
+const MODELES_GEMINI = ['gemini-3.5-flash-lite'];
 // Pour lire une recette (photo, PDF, texte) : recopier n'a pas besoin d'un « gros cerveau ».
 // On commence par les modèles légers et rapides, et on leur demande de peu réfléchir.
 // SEULEMENT des modèles « lite » (les moins chers : environ 0,25 $ / 1,50 $ par million de jetons).
 // Recopier une recette n'a pas besoin d'un gros modèle. (Les 2.5 sont retirés par Google.)
-const MODELES_RECETTE = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite'];
+const MODELES_RECETTE = ['gemini-3.5-flash-lite'];
 
 export default {
   async fetch(req, env){
@@ -179,7 +181,7 @@ async function gemini(req, env, delai = 9000, modeles = MODELES_GEMINI, peuRefle
     let corps = brut;
     if (peuReflechir){   // « réfléchis peu » : plus rapide et moins cher
       const c = JSON.parse(brut);
-      c.generationConfig = {...(c.generationConfig || {}), thinkingConfig: {thinkingLevel: 'low'}};
+      c.generationConfig = {...(c.generationConfig || {}), thinkingConfig: {thinkingLevel: 'minimal'}};
       corps = JSON.stringify(c);
     }
     let r = await appeler(modele, corps);
