@@ -176,33 +176,35 @@ async function gemini(req, env){
 }
 
 /* ---------- La banque d'étoiles d'Hugo ----------
-   Gardée dans le coffre (KV), sous la clé « banque » :
-   {etoiles: -35, prix: [{t, ico, dollars}], echanges: [{t, cout, date}]}
-   Les étoiles peuvent être NÉGATIVES : Hugo commence avec une dette de 35 étoiles.
-   GET /banque  : lire.  POST /banque : un changement à la fois, appliqué à la
-   dernière version du coffre (comme ça, deux appareils ne s'écrasent pas) :
-     {etoiles: 2}  ou  {etoiles: -2}   gagner / reprendre des étoiles
-     {echange: {t, cout}}              échanger un prix
-     {prix: [{t, cout}, ...]}          la nouvelle liste de prix */
+   Le solde n'est PAS gardé ici : l'appli le calcule avec les tâches cochées dans Google
+   (deux appareils ne peuvent donc pas se contredire). Le coffre (clé « banque ») garde seulement :
+   {depart: -35, depuis: date, acquis: étoiles des tâches archivées puis effacées,
+    prix: [{t, ico, dollars}], echanges: [{t, cout, date}], rev: numéro de version}
+   GET /banque : lire.  POST /banque, un changement à la fois :
+     {acquis: 5}            mettre de côté les étoiles de tâches qu'on efface de l'archive
+     {echange: {t, cout}}   échanger un prix
+     {prix: [...]}          la nouvelle liste de prix */
+const DEPART = {depart: -35, depuis: '2026-12-08T05:00:00Z'};   // Hugo commence le 8 décembre avec une dette de 35
 async function banque(req, env){
-  const b = JSON.parse(await env.BADGES.get('banque') || 'null') || {etoiles: -35, prix: null, echanges: []};
+  const vieux = JSON.parse(await env.BADGES.get('banque') || 'null') || {};
+  const b = {...DEPART, acquis: 0, prix: null, echanges: [], rev: 0, ...vieux};
+  delete b.etoiles;   // l'ancien compteur (il se trompait quand deux changements arrivaient en même temps)
   if (req.method !== 'POST') return json(b);
   const op = await req.json();
-  if (Number.isInteger(op.etoiles) && Math.abs(op.etoiles) <= 100){
-    b.etoiles += op.etoiles;
+  if (Number.isInteger(op.acquis) && Math.abs(op.acquis) <= 10000){
+    b.acquis += op.acquis;
   } else if (op.echange){
-    const t = String(op.echange.t || '').slice(0, 80), cout = +op.echange.cout;
+    const t = String(op.echange.t || '').slice(0, 80), cout = Math.round(+op.echange.cout);
     if (!t || !(cout > 0)) throw erreur('Prix invalide', 400);
-    if (b.etoiles < cout) throw erreur('Pas assez d’étoiles', 409);
-    b.etoiles -= cout;
     b.echanges.push({t, cout, date: new Date().toISOString()});
-    b.echanges = b.echanges.slice(-50);
+    b.echanges = b.echanges.slice(-200);
   } else if (Array.isArray(op.prix)){
     b.prix = op.prix.slice(0, 50)
       .map(x => ({t: String(x.t || '').slice(0, 80), ico: String(x.ico || 'cadeau').slice(0, 20),
                   dollars: +x.dollars > 0 ? Math.round(+x.dollars * 100) / 100 : null}))
       .filter(x => x.t);
   } else throw erreur('Changement inconnu', 400);
+  b.rev += 1;
   await env.BADGES.put('banque', JSON.stringify(b));
   return json(b);
 }

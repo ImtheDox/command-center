@@ -17,7 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
 
 <!-- Le look : couleurs, tailles, mise en page -->
-<link rel="stylesheet" href="css/style.css?v=16">
+<link rel="stylesheet" href="css/style.css?v=17">
 </head>
 <body>
 
@@ -51,7 +51,7 @@
     <div class="card grow" data-carte="taches">
       <h2><span data-ico="coche"></span>Tâches<em class="gain" id="total"></em></h2>
       <div class="tabs" role="tablist" id="tabsTaches"></div>
-      <div class="scroll"><ul id="listeTaches"></ul></div>
+      <div class="scroll"><ul id="listeTaches"></ul><div id="archive"></div></div>
       <form class="add" data-form="taches"><input placeholder="Nouvelle tâche" aria-label="Nouvelle tâche"><label class="nb-etoiles"><input name="etoiles" type="number" min="0" max="20" value="1" inputmode="numeric" aria-label="Nombre d'étoiles"><span data-ico="etoile"></span></label><button aria-label="Ajouter"><span data-ico="plus"></span></button></form>
     </div>
   </section>
@@ -95,11 +95,11 @@
 </footer>
 
 <!-- Le cerveau : tout ce qui bouge -->
-<script src="js/app.js?v=16"></script>
+<script src="js/app.js?v=17"></script>
 <!-- Le vrai agenda et les vraies listes (par le relais Cloudflare) -->
-<script src="js/google.js?v=16"></script>
+<script src="js/google.js?v=17"></script>
 <!-- L'assistant vocal (Gemini) -->
-<script src="js/assistant.js?v=16"></script>
+<script src="js/assistant.js?v=17"></script>
 
 <!-- Le « service worker » : garde une copie de l'appli pour qu'elle ouvre vite, même sans Internet -->
 <script>

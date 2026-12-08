@@ -120,15 +120,22 @@ async function chargerAgenda(problemes){
 /* ---------- Les tâches ---------- */
 // Une tâche Google devient une ligne de l'appli.
 function versLigne(t, p, listeId, extra = {}){
-  const x = {t: t.title, fait: t.status === 'completed', id: t.id, liste: listeId, qui: p, pos: t.position, notes: t.notes || '', ...extra};
+  const x = {t: t.title, fait: t.status === 'completed', faitLe: t.completed || null, id: t.id, liste: listeId, qui: p, pos: t.position, notes: t.notes || '', ...extra};
   // Épicerie : un rayon choisi à la main est gardé dans la note (« Rayon : Boulangerie »).
   const r = /Rayon\s*:\s*(.+)/i.exec(x.notes);
   if (r && ORDRE_RAYONS.includes(r[1].trim())) x.rayon = r[1].trim();
   return x;
 }
-async function lireListe(p, listeId, extra){
-  const rep = await tasksDe(p, `lists/${listeId}/tasks?showCompleted=true&showHidden=false&maxResults=100`);
-  return (rep.items || []).filter(t => t.title && t.title.trim())
+// cachees = true : on lit aussi les tâches faites « effacées » dans Google Tasks (pour l'archive et les étoiles).
+async function lireListe(p, listeId, extra, cachees = false){
+  const items = [];
+  let page = '';
+  do {   // Google donne 100 tâches à la fois : on tourne les pages
+    const rep = await tasksDe(p, `lists/${listeId}/tasks?showCompleted=true&showHidden=${cachees}&maxResults=100` + (page ? '&pageToken=' + page : ''));
+    items.push(...(rep.items || []));
+    page = rep.nextPageToken;
+  } while (page);
+  return items.filter(t => t.title && t.title.trim())
     .sort((a, b) => (a.position || '').localeCompare(b.position || ''))
     .map(t => versLigne(t, p, listeId, typeof extra === 'function' ? extra(t) : extra));
 }
@@ -139,7 +146,7 @@ async function chargerTaches(problemes){
   // Tout part en même temps : les 3 listes de tâches, l'épicerie et les commissions.
   await Promise.all([
     ...Object.keys(PERSONNES).map(async p => {
-      try { remplacer(TACHES[p], await lireListe(p, '@default', p === 'hugo' ? etoilesDe : {})); }
+      try { remplacer(TACHES[p], await lireListe(p, '@default', p === 'hugo' ? etoilesDe : {}, true)); }
       catch (e) { problemes.push('tâches de ' + PERSONNES[p].nom); }
     }),
     chargerEpicerie(problemes),
@@ -169,7 +176,8 @@ async function chargerCommissions(problemes){
 /* ---------- Tout relire ---------- */
 /* ---------- La banque d'étoiles d'Hugo (gardée dans le coffre du relais) ---------- */
 function appliquerBanque(b){
-  banque = b.etoiles;
+  if ((b.rev || 0) < BANQUE_INFO.rev) return;   // une réponse plus vieille que ce qu'on sait déjà : on l'ignore
+  Object.assign(BANQUE_INFO, {depart: b.depart != null ? b.depart : -35, depuis: b.depuis || null, acquis: b.acquis || 0, rev: b.rev || 0});
   if (Array.isArray(b.prix)) remplacer(PRIX, b.prix);
   remplacer(ECHANGES, b.echanges.map(x => ({t: x.t, cout: x.cout,
     date: new Date(x.date).toLocaleDateString('fr-CA', {day: 'numeric', month: 'long'})})));
@@ -194,7 +202,7 @@ const COPIE = 'cc-copie';
 const aujourdhui = () => new Date().toDateString();
 function garderCopie(){
   try {
-    localStorage.setItem(COPIE, JSON.stringify({jour: aujourdhui(), EVENEMENTS, TACHES, EPICERIE, COMMISSIONS, magasins, banque, PRIX, ECHANGES}));
+    localStorage.setItem(COPIE, JSON.stringify({jour: aujourdhui(), EVENEMENTS, TACHES, EPICERIE, COMMISSIONS, magasins, BANQUE_INFO, PRIX, ECHANGES}));
   } catch (e) {}
 }
 function demarrerSansDemo(){
@@ -206,7 +214,7 @@ function demarrerSansDemo(){
   remplacer(EPICERIE, c ? c.EPICERIE : []);
   remplacer(COMMISSIONS, c ? c.COMMISSIONS : []);
   if (c && c.magasins){ magasins = c.magasins; choixMagasin(); }
-  if (c && c.banque != null) banque = c.banque;
+  if (c && c.BANQUE_INFO) Object.assign(BANQUE_INFO, c.BANQUE_INFO);
   if (c && c.PRIX) remplacer(PRIX, c.PRIX);
   remplacer(ECHANGES, c && c.ECHANGES || []);
   tout();
@@ -236,8 +244,13 @@ async function envoyer(travail){
   catch (e) { afficherEtat('Pas pu envoyer à Google : ' + e.message); }
   finally { enCours--; }
 }
-ECOUTEURS.push((quoi, liste, x) => {
+function ecouteurGoogle(quoi, liste, x){
   if (!session()) return;           // mode démonstration : rien à envoyer
+  // Une ligne qu'on vient d'ajouter n'a pas encore son numéro Google : on attend qu'il arrive.
+  if (x && !x.id && x.attente && quoi !== 'ajout' && quoi !== 'banque'){
+    x.attente.then(() => { if (x.id) ecouteurGoogle(quoi, liste, x); });
+    return;
+  }
   if (quoi === 'banque'){           // liste = 'etoiles', 'echange' ou 'prix' ; x = la valeur
     envoyer(async () => { appliquerBanque(await relais('/banque', {method: 'POST', body: JSON.stringify({[liste]: x})})); tout(); });
     return;
@@ -278,14 +291,15 @@ ECOUTEURS.push((quoi, liste, x) => {
     const {p, listeId} = destination(liste, x) || {};
     if (!listeId){ afficherEtat('Liste introuvable dans Google Tasks (Épicerie ou Commission - …).'); return; }
     Object.assign(x, {qui: p, liste: listeId});
-    envoyer(async () => {
+    x.attente = envoyer(async () => {
       const corps = {title: x.t};
       if (x.etoiles) corps.notes = `${x.etoiles} étoiles`;   // pour les tâches d'Hugo
       const t = await tasksDe(p, `lists/${listeId}/tasks`, {method: 'POST', body: JSON.stringify(corps)});
       x.id = t.id;
     });
   }
-});
+}
+ECOUTEURS.push(ecouteurGoogle);
 
 /* Commissions : un petit menu pour choisir le magasin de ce qu'on ajoute. */
 function choixMagasin(){

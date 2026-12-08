@@ -86,8 +86,7 @@ const FAIRE = {
     const l = liste === 'taches' ? TACHES[NOMS_GEMINI[personne] || ongletTaches] : liste === 'epicerie' ? EPICERIE : COMMISSIONS;
     const x = trouver(l, texte);
     if (!x) return `Je n’ai pas trouvé « ${texte} ».`;
-    x.fait = true; signaler('coche', liste, x);
-    if (x.etoiles) gagnerEtoiles(x.etoiles);
+    x.fait = true; x.faitLe = new Date().toISOString(); signaler('coche', liste, x);
     return `« ${x.t} » est coché.`;
   },
   deplacer_tache({texte, de, vers, etoiles}){

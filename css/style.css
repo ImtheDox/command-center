@@ -250,3 +250,11 @@ footer{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wr
 .nb-etoiles .i{width:18px;height:18px}
 form[data-form="taches"] .nb-etoiles{display:none}
 form[data-form="taches"].pour-hugo .nb-etoiles{display:flex}
+#archive{margin-top:14px}
+.archive-titre{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:var(--soft);color:var(--muted);font:inherit;font-weight:600;cursor:pointer}
+.archive-titre .i{width:16px;height:16px}
+.liste-archive{margin:6px 0 10px;padding:0}
+.liste-archive .poignee-item{display:none}
+.liste-archive .item{opacity:.75}
+.date-faite{flex:none;margin-left:8px;color:var(--muted);font-size:13px}
+#archive > .vider{display:block;margin:4px auto 0}

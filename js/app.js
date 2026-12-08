@@ -96,7 +96,17 @@ const PERSONNES = {
 };
 /* La « banque » d'Hugo. Le nom de la monnaie est ici : change-le et tout l'écran suit. */
 const MONNAIE = {nom:'étoiles', ico:'etoile'};
-let banque = -35;   // Hugo commence avec une dette de 35 étoiles (un jouet déjà acheté)
+/* Le solde d'Hugo n'est pas un compteur : il se CALCULE à partir des tâches cochées dans Google.
+   solde = départ (-35, sa dette pour un jouet) + étoiles déjà archivées + étoiles des tâches cochées
+           (depuis la date de départ) − ce qu'il a échangé. Comme ça, deux appareils ne peuvent pas se contredire. */
+const BANQUE_INFO = {depart: -35, depuis: null, acquis: 0, rev: 0};
+let banque = -35;
+const compteDansBanque = x => x.fait && x.etoiles && (!BANQUE_INFO.depuis || !x.faitLe || x.faitLe >= BANQUE_INFO.depuis);
+function calculerBanque(){
+  const gagne = TACHES.hugo.filter(compteDansBanque).reduce((s, x) => s + x.etoiles, 0);
+  const depense = ECHANGES.reduce((s, x) => s + (x.cout || 0), 0);
+  return BANQUE_INFO.depart + BANQUE_INFO.acquis + gagne - depense;
+}
 /* Les PRIX qu'Hugo peut échanger. Le coût est en DOLLARS, toujours converti à 3 étoiles par 1 $ :
    un jouet de 10 $ coûte 30 étoiles. Sans montant fixe (dollars: null), on écrit le montant au moment d'échanger. */
 const ETOILES_PAR_DOLLAR = 3;
@@ -106,8 +116,7 @@ const PRIX = [
 ];
 const coutDe = p => p.dollars ? Math.round(p.dollars * ETOILES_PAR_DOLLAR) : null;
 const ECHANGES = [];   // l'historique : ce qu'Hugo a déjà échangé
-// Hugo gagne (ou perd, si on décoche) des étoiles. signaler() prévient le coffre.
-function gagnerEtoiles(n){ banque += n; signaler('banque', 'etoiles', n); }
+
 // Seulement les agendas personnels : l'agenda pro de Mikaël reste à part.
 const CALENDRIERS = {mik:PERSONNES.mik, con:PERSONNES.con, hugo:PERSONNES.hugo};
 const EVENEMENTS = [
@@ -260,7 +269,6 @@ document.addEventListener('submit', e => {
   x.t = t;
   if (f.elements.etoiles){
     const n = Math.max(0, parseInt(f.elements.etoiles.value, 10) || 0);
-    if (x.fait && n !== x.etoiles) gagnerEtoiles(n - x.etoiles);   // déjà cochée : on corrige la banque
     x.etoiles = n;
   }
   enEdition = null;
@@ -274,8 +282,32 @@ function taches(){
   $('total').innerHTML = ongletTaches === 'hugo' ? `${icone(MONNAIE.ico)}${banque} ${MONNAIE.nom}` : '';
   $('listeTaches').className = ongletTaches === 'hugo' ? 'gros' : '';   // plus gros pour Hugo
   document.querySelector('form[data-form="taches"]').classList.toggle('pour-hugo', ongletTaches === 'hugo');
-  $('listeTaches').innerHTML = TACHES[ongletTaches].map((x,i) => ligne(x, i, 'taches', PERSONNES[ongletTaches].couleur)).join('');
+  const couleur = PERSONNES[ongletTaches].couleur, avecIndex = TACHES[ongletTaches].map((x, i) => [x, i]);
+  // Les tâches à faire en haut ; les tâches faites vont dans l'ARCHIVE, avec leur date.
+  $('listeTaches').innerHTML = avecIndex.filter(([x]) => !x.fait).map(([x, i]) => ligne(x, i, 'taches', couleur)).join('');
+  const faites = avecIndex.filter(([x]) => x.fait).sort(([a], [b]) => (b.faitLe || '').localeCompare(a.faitLe || ''));
+  $('archive').innerHTML = !faites.length ? '' :
+    `<button class="archive-titre" data-archive-ouvrir aria-expanded="${archiveOuverte}">${icone('coche')} Archive · ${faites.length} tâche${faites.length > 1 ? 's' : ''} faite${faites.length > 1 ? 's' : ''}</button>
+     ${archiveOuverte ? `<ul class="liste-archive">${faites.map(([x, i]) =>
+        ligne(x, i, 'taches', couleur).replace('</button></li>', `<span class="date-faite">${dateCourte(x.faitLe)}</span></button></li>`)).join('')}</ul>
+       <button class="vider ${viderArchive ? 'confirmer' : ''}" data-vider-archive>${viderArchive ? 'Confirmer?' : 'Vider l’archive'}</button>` : ''}`;
 }
+let archiveOuverte = false, viderArchive = false;
+const dateCourte = iso => iso ? new Date(iso).toLocaleDateString('fr-CA', {day: 'numeric', month: 'short'}) : '';
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-archive-ouvrir]')){ archiveOuverte = !archiveOuverte; viderArchive = false; taches(); return; }
+  if (!e.target.closest('[data-vider-archive]')) return;
+  if (!viderArchive){ viderArchive = true; taches(); setTimeout(() => { if (viderArchive){ viderArchive = false; taches(); } }, 4000); return; }
+  viderArchive = false;
+  const l = TACHES[ongletTaches], faites = l.filter(x => x.fait);
+  // Hugo : les étoiles de ces tâches restent à lui. On les met de côté dans le coffre avant d'effacer.
+  if (ongletTaches === 'hugo'){
+    const n = faites.filter(compteDansBanque).reduce((s, x) => s + x.etoiles, 0);
+    if (n){ BANQUE_INFO.acquis += n; signaler('banque', 'acquis', n); }
+  }
+  faites.forEach(x => { l.splice(l.indexOf(x), 1); signaler('retrait', 'taches', x); });
+  tout();
+});
 // Les prix : la banque d'Hugo en gros, puis chaque prix avec son coût.
 let aConfirmer = null;   // on touche « Échanger » une fois, puis « Confirmer »
 const montants = {};   // le montant en $ écrit à côté de chaque prix (avant d'échanger)
@@ -341,7 +373,7 @@ document.addEventListener('click', e => {
   tout();
 });
 function commissions(){ $('listeCommissions').innerHTML = COMMISSIONS.map((x,i) => ligne(x,i,'commissions')).join(''); }
-function tout(){ agenda(); taches(); epicerie(); commissions(); prix(); barre(); }
+function tout(){ banque = calculerBanque(); agenda(); taches(); epicerie(); commissions(); prix(); barre(); }
 
 /* =====================================================================
    4. INTERACTIONS (toucher l'écran)
@@ -360,12 +392,10 @@ document.addEventListener('click', e => {
   if (it && (vientDeGlisser || e.target.closest('[data-poignee], [data-modifier]'))) return;   // on glissait : pas un « coche »
   if (it){
     const x = LISTES[it.dataset.l]()[it.dataset.i]; x.fait = !x.fait;
+    x.faitLe = x.fait ? new Date().toISOString() : null;   // la date, pour l'archive
     signaler('coche', it.dataset.l, x);   // prévient Google (voir js/google.js)
-    // Une tâche d'Hugo donne (ou reprend, si on décoche) ses étoiles.
-    if (x.etoiles){
-      gagnerEtoiles(x.fait ? x.etoiles : -x.etoiles);
-      if (x.fait) bulleDePieces(it, x.etoiles);
-    }
+    // Une tâche d'Hugo donne ses étoiles (le solde se recalcule dans tout()).
+    if (x.etoiles && x.fait) bulleDePieces(it, x.etoiles);
     tout();
   }
 });
@@ -414,7 +444,9 @@ function finirDeplacement(ul, li){
     }
     nouvelOrdre.push(x);
   }
-  const affiche = liste === 'epicerie' ? ORDRE_RAYONS.flatMap(r => source.filter(x => rayonDe(x) === r)) : source;
+  for (const x of source) if (!nouvelOrdre.includes(x)) nouvelOrdre.push(x);   // les tâches archivées restent
+  const affiche = liste === 'epicerie' ? ORDRE_RAYONS.flatMap(r => source.filter(x => rayonDe(x) === r))
+                : liste === 'taches' ? [...source.filter(x => !x.fait), ...source.filter(x => x.fait)] : source;
   const pareil = nouvelOrdre.every((x, i) => x === affiche[i]) && !deplace.rayonChange;
   if (pareil) return tout();                  // rien n'a bougé : on ne dérange pas Google
   source.length = 0; source.push(...nouvelOrdre);
@@ -431,7 +463,7 @@ document.addEventListener('click', e => {
   if (aConfirmer !== i){ aConfirmer = i; prix(); return; }
   aConfirmer = null;
   if (cout > 0 && banque >= cout){
-    banque -= cout; delete montants[i];
+    delete montants[i];   // le solde se recalcule avec l'historique
     const t = p.dollars ? p.t : `${p.t} (${dollars} $)`;
     ECHANGES.push({t, cout, date:new Date().toLocaleDateString('fr-CA', {day:'numeric', month:'long'})});
     signaler('banque', 'echange', {t, cout});   // gardé dans le coffre (js/google.js)
