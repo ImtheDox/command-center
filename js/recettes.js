@@ -140,15 +140,18 @@ function vueSemaine(){
 // Un aliment déjà dans l'épicerie (pas encore acheté) : on le signale, mais il reste coché.
 const dejaEpicerie = ing => EPICERIE.some(x => !x.fait && normal(x.t).includes(normal(ing.aliment || ing.texte)));
 function choixIngredients(r){
-  const non = coches[r.id] || (coches[r.id] = new Set());   // tout est coché au départ
+  // Tout est DÉCOCHÉ au départ : on coche ce dont on a besoin (ou « Tout ajouter »).
+  const non = coches[r.id] || (coches[r.id] = new Set(ingredientsDe(r).map((_, n) => n)));
   let n = -1;
   const lignes = (r.groupes || []).map(g => `${g.nom ? `<li class="groupe-ing">${esc(g.nom)}</li>` : ''}${g.ingredients.map(i => { n++;
     return `<li><label class="ing-choix"><input type="checkbox" data-ing="${n}" data-de="${esc(r.id)}" ${non.has(n) ? '' : 'checked'}>
       <span>${esc(i.texte)}</span>${dejaEpicerie(i) ? '<small>déjà dans l’épicerie</small>' : ''}</label></li>`; }).join('')}`).join('');
   const total = ingredientsDe(r).length - non.size;
-  return `<div class="choix-ingredients"><div class="tete-ingredients"><p class="note">Décoche ce dont tu n’as pas besoin.</p>
+  return `<div class="choix-ingredients"><div class="tete-ingredients"><p class="note">Coche ce dont tu as besoin.</p>
     <button type="button" data-tout-cocher="${esc(r.id)}">${non.size ? 'Tout cocher' : 'Tout décocher'}</button></div><ul>${lignes}</ul>
-    <button class="ok" data-envoyer-epicerie="${esc(r.id)}" ${total ? '' : 'disabled'}>Ajouter ${total} à l’épicerie</button></div>`;
+    <div class="envoi-ingredients">
+      <button class="ok" data-envoyer-epicerie="${esc(r.id)}" ${total ? '' : 'disabled'}>Ajouter ${total} à l’épicerie</button>
+      <button data-envoyer-epicerie="${esc(r.id)}" data-tout-ajouter>Tout ajouter (${ingredientsDe(r).length})</button></div></div>`;
 }
 // « 1 contenant (475 g) de ricotta » → « Ricotta (475 g) ». Les doublons s'additionnent : « Mozzarella râpée (1 tasse + 1 tasse) ».
 function versEpicerie(r){
@@ -251,7 +254,9 @@ document.addEventListener('click', e => {
   if (ing){ ingredientsOuverts = ingredientsOuverts === ing.dataset.ingredients ? null : ing.dataset.ingredients; recettes(); return; }
   const env = t.closest('[data-envoyer-epicerie]');
   if (env){
-    const r = RECETTES.find(x => x.id === env.dataset.envoyerEpicerie), n = versEpicerie(r);
+    const r = RECETTES.find(x => x.id === env.dataset.envoyerEpicerie);
+    if (env.hasAttribute('data-tout-ajouter')) coches[r.id] = new Set();   // tout, sans exception
+    const n = versEpicerie(r);
     ingredientsOuverts = null; delete coches[r.id];
     r.planifiee = {...r.planifiee, envoye: true};
     journalSemaine(`${n} ingrédient${n > 1 ? 's' : ''} de « ${r.titre} » ajouté${n > 1 ? 's' : ''} à l’épicerie.`);
@@ -316,7 +321,7 @@ document.addEventListener('change', e => {
   if (el.matches('[data-ing]')){
     const non = coches[el.dataset.de];
     el.checked ? non.delete(+el.dataset.ing) : non.add(+el.dataset.ing);
-    const b = el.closest('.choix-ingredients').querySelector('[data-envoyer-epicerie]'), total = el.closest('ul').querySelectorAll('[data-ing]:checked').length;
+    const b = el.closest('.choix-ingredients').querySelector('.ok[data-envoyer-epicerie]'), total = el.closest('ul').querySelectorAll('[data-ing]:checked').length;
     b.textContent = `Ajouter ${total} à l’épicerie`; b.disabled = !total;
     el.closest('.choix-ingredients').querySelector('[data-tout-cocher]').textContent = non.size ? 'Tout cocher' : 'Tout décocher';
     return;
