@@ -105,6 +105,7 @@ const FAIRE = {
 };
 
 /* ---------- Demander à Gemini ---------- */
+let dernierCoutVoix = '';
 const ATTENTE_MAX = 45000;   // 45 secondes : après ça, on arrête d'attendre et on le dit
 async function demanderGemini(phrase){
   const minuteur = new AbortController();
@@ -120,6 +121,7 @@ async function demanderGemini(phrase){
     if (err.name === 'AbortError') throw new Error('Gemini n’a pas répondu après 45 secondes. Réessaie dans un moment.');
     throw err;
   } finally { clearTimeout(chrono); }
+  dernierCoutVoix = coutGemini(rep);
   const morceaux = (rep.candidates && rep.candidates[0].content && rep.candidates[0].content.parts) || [];
   const reponses = [];
   for (const m of morceaux){
@@ -154,7 +156,7 @@ function ecouter(){
     bulle(`« ${esc(phrase)} »<small>Je réfléchis…</small>`);
     try {
       const reponse = await demanderGemini(phrase);
-      bulle(`« ${esc(phrase)} »<div style="margin-top:8px;font-weight:600">${esc(reponse)}</div>`);
+      bulle(`« ${esc(phrase)} »<div style="margin-top:8px;font-weight:600">${esc(reponse)}</div>${dernierCoutVoix ? `<small class="cout">${esc(dernierCoutVoix)}</small>` : ''}`);
     } catch (err) {
       bulle(`« ${esc(phrase)} »<small>Oups : ${esc(err.message)}</small>`);
     }

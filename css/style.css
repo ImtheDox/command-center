@@ -352,3 +352,5 @@ form[data-form="taches"].pour-hugo .nb-etoiles{display:flex}
 .tete-ingredients button{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:600}
 .envoi-ingredients{display:flex;gap:8px;flex-wrap:wrap}
 .envoi-ingredients [data-tout-ajouter]{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-weight:600}
+.journal-ajout li{white-space:pre-line}
+.bulle .cout,small.cout{display:block;margin-top:6px;font-size:12px;opacity:.7}

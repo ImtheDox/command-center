@@ -407,6 +407,7 @@ function nettoyerRecette(r){
           etiquettes: (Array.isArray(tags) ? tags : []).map(x => String(x).toLowerCase()), groupes, etapes};
 }
 
+let dernierCout = '';   // le nombre de jetons et le coût du dernier appel (affichés sous le résultat)
 async function lireAvecGemini(partie, avecSchema = true){
   const minuteur = new AbortController(), chrono = setTimeout(() => minuteur.abort(), 300000);   // le relais essaie jusqu'à 3 modèles
   try {
@@ -417,6 +418,7 @@ async function lireAvecGemini(partie, avecSchema = true){
     })});
     const texte = (rep.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('')
       .replace(/^\s*```(?:json)?|```\s*$/g, '');
+    dernierCout = coutGemini(rep);
     const lu = JSON.parse(texte);
     const liste = Array.isArray(lu) ? lu : premier(lu, 'recettes', 'recipes') || (premier(lu, 'titre', 'title') ? [lu] : []);
     const propres = liste.map(nettoyerRecette).filter(r => r.titre);
@@ -470,7 +472,7 @@ async function ajouterDepuis(sources){
         await sauverRecette({ajout: r});
         faits.push(`« ${r.titre} » ajoutée`);
       }
-      Object.assign(ligne, {etat: 'ok', txt: faits.join(' · ')});
+      Object.assign(ligne, {etat: 'ok', txt: faits.join(' · ') + (dernierCout ? `\n${dernierCout}` : '')});
     } catch (err) {
       Object.assign(ligne, {etat: 'erreur', txt: `${s.nom} : ${err.message}`});
     } finally { clearInterval(compteur); }

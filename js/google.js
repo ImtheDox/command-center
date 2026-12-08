@@ -37,6 +37,24 @@ async function relais(chemin, options = {}){
   if (!rep.ok) throw new Error(donnees.erreur || (donnees.error && donnees.error.message) || rep.status);
   return donnees;
 }
+/* Combien a coûté un appel à Gemini? Prix en $ US par million de jetons (entrée / sortie, la réflexion compte comme sortie).
+   Les prix marqués « ~ » sont des estimations (pas trouvés sur la page de prix de Google). */
+const PRIX_GEMINI = {'gemini-4-hydrogen': [1.5, 7.5], 'gemini-3.5-flash': [1.5, 9], 'gemini-3.1-flash-lite': [0.25, 1.5],
+                     'gemini-3.5-flash-lite': [0.25, 1.5, '~'], 'gemini-3.6-flash': [1.5, 9, '~'], 'gemini-3.8-flash': [1.5, 9, '~']};
+function coutGemini(rep){
+  const u = rep && rep.usageMetadata;
+  if (!u) return '';
+  const modele = String(rep.modelVersion || rep.modele || '').replace(/^models\//, '');
+  const cle = Object.keys(PRIX_GEMINI).sort((a, b) => b.length - a.length).find(k => modele.startsWith(k));
+  const entree = u.promptTokenCount || 0, reflexion = u.thoughtsTokenCount || 0, sortie = (u.candidatesTokenCount || 0) + reflexion;
+  const n = x => x.toLocaleString('fr-CA');
+  let txt = `${n(entree)} jetons en entrée, ${n(sortie)} en sortie${reflexion ? ` (dont ${n(reflexion)} de réflexion)` : ''} · ${modele || 'modèle ?'}`;
+  if (cle){
+    const [pe, ps, estime] = PRIX_GEMINI[cle], cents = (entree * pe + sortie * ps) / 1e6 * 100;
+    txt += ` · ${estime ? '~' : '≈'} ${cents.toLocaleString('fr-CA', {maximumFractionDigits: 2})} ¢ US`;
+  }
+  return txt;
+}
 // Raccourcis : l'agenda et les tâches d'une personne de l'appli (mik, con ou hugo).
 const agendaDe = (p, chemin) => relais(`/api/${DANS_RELAIS[p]}/calendar/v3/${chemin}`);
 const tasksDe  = (p, chemin, options) => relais(`/api/${DANS_RELAIS[p]}/tasks/v1/${chemin}`, options);

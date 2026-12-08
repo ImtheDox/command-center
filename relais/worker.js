@@ -225,7 +225,7 @@ async function geminiLong(req, env){
         }
         // On lit le texte au fur et à mesure.
         const lecteur = rep.body.pipeThrough(new TextDecoderStream()).getReader();
-        let tampon = '', texte = '', commence = false;
+        let tampon = '', texte = '', commence = false, usage = null;
         const limite = setTimeout(() => arret.abort(), 180000);
         try {
           for (;;){
@@ -237,13 +237,14 @@ async function geminiLong(req, env){
               if (!l.startsWith('data:')) continue;
               const morceau = JSON.parse(l.slice(5));
               const parts = morceau.candidates?.[0]?.content?.parts || [];
+              if (morceau.usageMetadata) usage = morceau.usageMetadata;   // le compte de jetons (dans le dernier morceau)
               if (!commence && parts.length){ commence = true; clearTimeout(premierMot); }
               texte += parts.filter(p => !p.thought).map(p => p.text || '').join('');
             }
           }
         } finally { clearTimeout(limite); clearTimeout(premierMot); }
         console.log('gemini-long', modele, reflexion, 'ok', ((Date.now() - debut) / 1000).toFixed(1) + ' s', texte.length + ' car.');
-        if (texte.trim()) return json({candidates: [{content: {parts: [{text: texte}]}}], modele});
+        if (texte.trim()) return json({candidates: [{content: {parts: [{text: texte}]}}], modele, usageMetadata: usage, modelVersion: modele});
         essais.push(`${modele} : réponse vide`);
         break;
       } catch (e) {
