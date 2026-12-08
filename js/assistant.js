@@ -87,7 +87,7 @@ const FAIRE = {
     const x = trouver(l, texte);
     if (!x) return `Je n’ai pas trouvé « ${texte} ».`;
     x.fait = true; signaler('coche', liste, x);
-    if (x.etoiles) banque += x.etoiles;
+    if (x.etoiles) gagnerEtoiles(x.etoiles);
     return `« ${x.t} » est coché.`;
   },
   deplacer_tache({texte, de, vers, etoiles}){

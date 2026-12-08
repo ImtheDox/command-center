@@ -44,6 +44,7 @@ export default {
       if (!moi) return cors(json({erreur: 'Pas connecté'}, 401));
 
       if (url.pathname === '/gemini' && req.method === 'POST') return cors(await gemini(req, env));
+      if (url.pathname === '/banque') return cors(await banque(req, env));
       if (url.pathname === '/moi') return cors(json({personne: moi, connectes: await connectes(env)}));
       const m = url.pathname.match(/^\/api\/(\w+)\/(.*)$/);
       if (m) return cors(await relayer(req, env, m[1], m[2] + url.search));
@@ -172,6 +173,36 @@ async function gemini(req, env){
     }
   }
   return json({erreur: 'Gemini : ' + essais.join(' · ')}, 502);
+}
+
+/* ---------- La banque d'étoiles d'Hugo ----------
+   Gardée dans le coffre (KV), sous la clé « banque » :
+   {etoiles: 12, prix: [{t, cout}], echanges: [{t, cout, date}]}
+   GET /banque  : lire.  POST /banque : un changement à la fois, appliqué à la
+   dernière version du coffre (comme ça, deux appareils ne s'écrasent pas) :
+     {etoiles: 2}  ou  {etoiles: -2}   gagner / reprendre des étoiles
+     {echange: {t, cout}}              échanger un prix
+     {prix: [{t, cout}, ...]}          la nouvelle liste de prix */
+async function banque(req, env){
+  const b = JSON.parse(await env.BADGES.get('banque') || 'null') || {etoiles: 0, prix: null, echanges: []};
+  if (req.method !== 'POST') return json(b);
+  const op = await req.json();
+  if (Number.isInteger(op.etoiles) && Math.abs(op.etoiles) <= 100){
+    b.etoiles = Math.max(0, b.etoiles + op.etoiles);
+  } else if (op.echange){
+    const t = String(op.echange.t || '').slice(0, 80), cout = +op.echange.cout;
+    if (!t || !(cout > 0)) throw erreur('Prix invalide', 400);
+    if (b.etoiles < cout) throw erreur('Pas assez d’étoiles', 409);
+    b.etoiles -= cout;
+    b.echanges.push({t, cout, date: new Date().toISOString()});
+    b.echanges = b.echanges.slice(-50);
+  } else if (Array.isArray(op.prix)){
+    b.prix = op.prix.slice(0, 50)
+      .map(x => ({t: String(x.t || '').slice(0, 80), cout: Math.round(+x.cout)}))
+      .filter(x => x.t && x.cout > 0);
+  } else throw erreur('Changement inconnu', 400);
+  await env.BADGES.put('banque', JSON.stringify(b));
+  return json(b);
 }
 
 /* ---------- Petits outils ---------- */

@@ -167,10 +167,22 @@ async function chargerCommissions(problemes){
 }
 
 /* ---------- Tout relire ---------- */
+/* ---------- La banque d'étoiles d'Hugo (gardée dans le coffre du relais) ---------- */
+function appliquerBanque(b){
+  banque = b.etoiles;
+  if (Array.isArray(b.prix)) remplacer(PRIX, b.prix);
+  remplacer(ECHANGES, b.echanges.map(x => ({t: x.t,
+    date: new Date(x.date).toLocaleDateString('fr-CA', {day: 'numeric', month: 'long'})})));
+}
+async function chargerBanque(problemes){
+  try { appliquerBanque(await relais('/banque')); }
+  catch (e) { problemes.push('étoiles'); }
+}
+
 async function toutCharger(){
   if (!session() || enCours) return;
   const problemes = [];
-  await Promise.all([chargerAgenda(problemes), chargerTaches(problemes)]);
+  await Promise.all([chargerAgenda(problemes), chargerTaches(problemes), chargerBanque(problemes)]);
   if (enCours) return;            // un changement est parti pendant la lecture : on attend le prochain tour
   tout(); noterMiseAJour(problemes); garderCopie();
 }
@@ -182,7 +194,7 @@ const COPIE = 'cc-copie';
 const aujourdhui = () => new Date().toDateString();
 function garderCopie(){
   try {
-    localStorage.setItem(COPIE, JSON.stringify({jour: aujourdhui(), EVENEMENTS, TACHES, EPICERIE, COMMISSIONS, magasins}));
+    localStorage.setItem(COPIE, JSON.stringify({jour: aujourdhui(), EVENEMENTS, TACHES, EPICERIE, COMMISSIONS, magasins, banque, PRIX, ECHANGES}));
   } catch (e) {}
 }
 function demarrerSansDemo(){
@@ -194,6 +206,9 @@ function demarrerSansDemo(){
   remplacer(EPICERIE, c ? c.EPICERIE : []);
   remplacer(COMMISSIONS, c ? c.COMMISSIONS : []);
   if (c && c.magasins){ magasins = c.magasins; choixMagasin(); }
+  banque = c && c.banque != null ? c.banque : 0;          // jamais les 23 étoiles de démonstration
+  if (c && c.PRIX) remplacer(PRIX, c.PRIX);
+  remplacer(ECHANGES, c && c.ECHANGES || []);
   tout();
   if (!c){
     const attente = '<div class="day">Chargement…</div>';
@@ -223,6 +238,10 @@ async function envoyer(travail){
 }
 ECOUTEURS.push((quoi, liste, x) => {
   if (!session()) return;           // mode démonstration : rien à envoyer
+  if (quoi === 'banque'){           // liste = 'etoiles', 'echange' ou 'prix' ; x = la valeur
+    envoyer(async () => { appliquerBanque(await relais('/banque', {method: 'POST', body: JSON.stringify({[liste]: x})})); tout(); });
+    return;
+  }
   if (quoi === 'coche' && x.id){
     envoyer(() => tasksDe(x.qui, `lists/${x.liste}/tasks/${x.id}`, {
       method: 'PATCH',

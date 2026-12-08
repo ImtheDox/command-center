@@ -100,6 +100,8 @@ const PRIX = [
   {t:'Soirée resto sur le divan', cout:40}, {t:'Sortie de son choix', cout:60}
 ];
 const ECHANGES = [];   // l'historique : ce qu'Hugo a déjà échangé
+// Hugo gagne (ou perd, si on décoche) des étoiles. signaler() prévient le coffre.
+function gagnerEtoiles(n){ banque = Math.max(0, banque + n); signaler('banque', 'etoiles', n); }
 // Seulement les agendas personnels : l'agenda pro de Mikaël reste à part.
 const CALENDRIERS = {mik:PERSONNES.mik, con:PERSONNES.con, hugo:PERSONNES.hugo};
 const EVENEMENTS = [
@@ -299,7 +301,7 @@ document.addEventListener('click', e => {
     signaler('coche', it.dataset.l, x);   // prévient Google (voir js/google.js)
     // Une tâche d'Hugo donne (ou reprend, si on décoche) ses étoiles.
     if (x.etoiles){
-      banque += x.fait ? x.etoiles : -x.etoiles;
+      gagnerEtoiles(x.fait ? x.etoiles : -x.etoiles);
       if (x.fait) bulleDePieces(it, x.etoiles);
     }
     tout();
@@ -368,6 +370,7 @@ document.addEventListener('click', e => {
   if (banque >= p.cout){
     banque -= p.cout;
     ECHANGES.push({t:p.t, date:new Date().toLocaleDateString('fr-CA', {day:'numeric', month:'long'})});
+    signaler('banque', 'echange', {t: p.t, cout: p.cout});   // gardé dans le coffre (js/google.js)
   }
   tout();
 });
@@ -391,6 +394,7 @@ $('ajoutPrix').addEventListener('submit', e => {
   const nom = $('prixNom').value.trim(), cout = parseInt($('prixCout').value, 10);
   if (!nom || !(cout > 0)) return;
   PRIX.push({t:nom, cout}); PRIX.sort((a,b) => a.cout - b.cout);
+  signaler('banque', 'prix', PRIX.slice());
   $('prixNom').value = ''; $('prixCout').value = ''; tout();
 });
 document.querySelectorAll('form.add[data-form]').forEach(f => f.addEventListener('submit', e => {
