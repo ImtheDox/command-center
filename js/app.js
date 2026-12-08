@@ -97,9 +97,9 @@ const PERSONNES = {
 /* La « banque » d'Hugo. Le nom de la monnaie est ici : change-le et tout l'écran suit. */
 const MONNAIE = {nom:'étoiles', ico:'etoile'};
 let banque = -35;   // Hugo commence avec une dette de 35 étoiles (un jouet déjà acheté)
-/* Les PRIX qu'Hugo peut échanger. Le coût est en DOLLARS, toujours converti à 4 étoiles par 1 $ :
-   un jouet de 10 $ coûte 40 étoiles. Sans montant fixe (dollars: null), on écrit le montant au moment d'échanger. */
-const ETOILES_PAR_DOLLAR = 4;
+/* Les PRIX qu'Hugo peut échanger. Le coût est en DOLLARS, toujours converti à 3 étoiles par 1 $ :
+   un jouet de 10 $ coûte 30 étoiles. Sans montant fixe (dollars: null), on écrit le montant au moment d'échanger. */
+const ETOILES_PAR_DOLLAR = 3;
 const PRIX = [
   {t:'Un jouet', ico:'cadeau'}, {t:'Un repas spécial', ico:'assiette'}, {t:'Une sortie ou une activité', ico:'auto'},
   {t:'Un jeu vidéo', ico:'manette'}, {t:'Friandises ou collation', ico:'bonbon'}, {t:'Un achat spécial', ico:'etoile'}
