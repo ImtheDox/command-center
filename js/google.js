@@ -171,7 +171,7 @@ async function chargerCommissions(problemes){
 function appliquerBanque(b){
   banque = b.etoiles;
   if (Array.isArray(b.prix)) remplacer(PRIX, b.prix);
-  remplacer(ECHANGES, b.echanges.map(x => ({t: x.t,
+  remplacer(ECHANGES, b.echanges.map(x => ({t: x.t, cout: x.cout,
     date: new Date(x.date).toLocaleDateString('fr-CA', {day: 'numeric', month: 'long'})})));
 }
 async function chargerBanque(problemes){
@@ -206,7 +206,7 @@ function demarrerSansDemo(){
   remplacer(EPICERIE, c ? c.EPICERIE : []);
   remplacer(COMMISSIONS, c ? c.COMMISSIONS : []);
   if (c && c.magasins){ magasins = c.magasins; choixMagasin(); }
-  banque = c && c.banque != null ? c.banque : 0;          // jamais les 23 étoiles de démonstration
+  if (c && c.banque != null) banque = c.banque;
   if (c && c.PRIX) remplacer(PRIX, c.PRIX);
   remplacer(ECHANGES, c && c.ECHANGES || []);
   tout();

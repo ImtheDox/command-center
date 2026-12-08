@@ -17,7 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
 
 <!-- Le look : couleurs, tailles, mise en page -->
-<link rel="stylesheet" href="css/style.css?v=13">
+<link rel="stylesheet" href="css/style.css?v=14">
 </head>
 <body>
 
@@ -69,7 +69,7 @@
         <div><div id="banque"></div><div id="historique" style="margin-top:16px"></div></div>
         <div>
           <ul id="listePrix"></ul>
-          <form class="add" id="ajoutPrix"><input id="prixNom" placeholder="Nouveau prix" aria-label="Nouveau prix"><input id="prixCout" type="number" min="1" inputmode="numeric" placeholder="Étoiles" aria-label="Nombre d'étoiles"><button aria-label="Ajouter"><span data-ico="plus"></span></button></form>
+          <form class="add" id="ajoutPrix"><input id="prixNom" placeholder="Nouveau prix" aria-label="Nouveau prix"><input id="prixCout" type="number" min="0" step="0.01" inputmode="decimal" placeholder="$ fixe" aria-label="Prix fixe en dollars (optionnel)"><button aria-label="Ajouter"><span data-ico="plus"></span></button></form>
         </div>
       </div>
     </div>
@@ -95,11 +95,11 @@
 </footer>
 
 <!-- Le cerveau : tout ce qui bouge -->
-<script src="js/app.js?v=13"></script>
+<script src="js/app.js?v=14"></script>
 <!-- Le vrai agenda et les vraies listes (par le relais Cloudflare) -->
-<script src="js/google.js?v=13"></script>
+<script src="js/google.js?v=14"></script>
 <!-- L'assistant vocal (Gemini) -->
-<script src="js/assistant.js?v=13"></script>
+<script src="js/assistant.js?v=14"></script>
 
 <!-- Le « service worker » : garde une copie de l'appli pour qu'elle ouvre vite, même sans Internet -->
 <script>

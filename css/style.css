@@ -232,3 +232,5 @@ footer{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wr
 .vider.confirmer{color:#ffb4a8}
 .vider-tout{list-style:none;display:flex;justify-content:center;margin:14px 0 4px}
 .vider-tout .vider{font-size:14px;padding:8px 16px}
+.montant{display:flex;align-items:center;gap:4px;color:var(--muted);font-weight:600}
+.montant input{width:72px;min-height:40px;padding:0 8px;border:1px solid var(--soft);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;text-align:right}

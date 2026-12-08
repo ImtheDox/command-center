@@ -177,18 +177,19 @@ async function gemini(req, env){
 
 /* ---------- La banque d'étoiles d'Hugo ----------
    Gardée dans le coffre (KV), sous la clé « banque » :
-   {etoiles: 12, prix: [{t, cout}], echanges: [{t, cout, date}]}
+   {etoiles: -35, prix: [{t, ico, dollars}], echanges: [{t, cout, date}]}
+   Les étoiles peuvent être NÉGATIVES : Hugo commence avec une dette de 35 étoiles.
    GET /banque  : lire.  POST /banque : un changement à la fois, appliqué à la
    dernière version du coffre (comme ça, deux appareils ne s'écrasent pas) :
      {etoiles: 2}  ou  {etoiles: -2}   gagner / reprendre des étoiles
      {echange: {t, cout}}              échanger un prix
      {prix: [{t, cout}, ...]}          la nouvelle liste de prix */
 async function banque(req, env){
-  const b = JSON.parse(await env.BADGES.get('banque') || 'null') || {etoiles: 0, prix: null, echanges: []};
+  const b = JSON.parse(await env.BADGES.get('banque') || 'null') || {etoiles: -35, prix: null, echanges: []};
   if (req.method !== 'POST') return json(b);
   const op = await req.json();
   if (Number.isInteger(op.etoiles) && Math.abs(op.etoiles) <= 100){
-    b.etoiles = Math.max(0, b.etoiles + op.etoiles);
+    b.etoiles += op.etoiles;
   } else if (op.echange){
     const t = String(op.echange.t || '').slice(0, 80), cout = +op.echange.cout;
     if (!t || !(cout > 0)) throw erreur('Prix invalide', 400);
@@ -198,8 +199,9 @@ async function banque(req, env){
     b.echanges = b.echanges.slice(-50);
   } else if (Array.isArray(op.prix)){
     b.prix = op.prix.slice(0, 50)
-      .map(x => ({t: String(x.t || '').slice(0, 80), cout: Math.round(+x.cout)}))
-      .filter(x => x.t && x.cout > 0);
+      .map(x => ({t: String(x.t || '').slice(0, 80), ico: String(x.ico || 'cadeau').slice(0, 20),
+                  dollars: +x.dollars > 0 ? Math.round(+x.dollars * 100) / 100 : null}))
+      .filter(x => x.t);
   } else throw erreur('Changement inconnu', 400);
   await env.BADGES.put('banque', JSON.stringify(b));
   return json(b);

@@ -41,6 +41,8 @@ const ICONES = {
   linge:    '<path d="M8 3L3 6l2 4 3-1v12h8V9l3 1 2-4-5-3a4 4 0 0 1-8 0z"/>',
   balai:    '<path d="M15 3l-3 9M7 12h8l2 9H5zM9.5 16v5M13 16v5"/>',
   maison:   '<path d="M3 11l9-7 9 7M5 10v10h14V10"/>',
+  manette:  '<path d="M6 8h12a4 4 0 0 1 4 4v1a4 4 0 0 1-7 2.6L14 14h-4l-1 1.6A4 4 0 0 1 2 13v-1a4 4 0 0 1 4-4zM7 10.5v3M5.5 12h3"/><circle class="f" cx="16" cy="11" r="1"/><circle class="f" cx="18" cy="13" r="1"/>',
+  bonbon:   '<path d="M8.5 8.5l7 7M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M7.5 7.5L4 6l1-3 3.5 2.5M16.5 16.5L20 18l-1 3-3.5-2.5"/>',
   poignee:  '<circle class="f" cx="9" cy="6" r="1.5"/><circle class="f" cx="15" cy="6" r="1.5"/><circle class="f" cx="9" cy="12" r="1.5"/><circle class="f" cx="15" cy="12" r="1.5"/><circle class="f" cx="9" cy="18" r="1.5"/><circle class="f" cx="15" cy="18" r="1.5"/>'
 };
 // Fabrique le SVG d'une icône à partir de son nom.
@@ -93,15 +95,18 @@ const PERSONNES = {
 };
 /* La « banque » d'Hugo. Le nom de la monnaie est ici : change-le et tout l'écran suit. */
 const MONNAIE = {nom:'étoiles', ico:'etoile'};
-let banque = 23;
-/* Les PRIX qu'Hugo peut échanger contre ses étoiles (liste à faire avec Hugo et Caroline). */
+let banque = -35;   // Hugo commence avec une dette de 35 étoiles (un jouet déjà acheté)
+/* Les PRIX qu'Hugo peut échanger. Le coût est en DOLLARS, toujours converti à 4 étoiles par 1 $ :
+   un jouet de 10 $ coûte 40 étoiles. Sans montant fixe (dollars: null), on écrit le montant au moment d'échanger. */
+const ETOILES_PAR_DOLLAR = 4;
 const PRIX = [
-  {t:'Sac de jujubes', cout:10}, {t:'Sac de chips', cout:10}, {t:'Une Hot Wheels', cout:25},
-  {t:'Soirée resto sur le divan', cout:40}, {t:'Sortie de son choix', cout:60}
+  {t:'Un jouet', ico:'cadeau'}, {t:'Un repas spécial', ico:'assiette'}, {t:'Une sortie ou une activité', ico:'auto'},
+  {t:'Un jeu vidéo', ico:'manette'}, {t:'Friandises ou collation', ico:'bonbon'}, {t:'Un achat spécial', ico:'etoile'}
 ];
+const coutDe = p => p.dollars ? Math.round(p.dollars * ETOILES_PAR_DOLLAR) : null;
 const ECHANGES = [];   // l'historique : ce qu'Hugo a déjà échangé
 // Hugo gagne (ou perd, si on décoche) des étoiles. signaler() prévient le coffre.
-function gagnerEtoiles(n){ banque = Math.max(0, banque + n); signaler('banque', 'etoiles', n); }
+function gagnerEtoiles(n){ banque += n; signaler('banque', 'etoiles', n); }
 // Seulement les agendas personnels : l'agenda pro de Mikaël reste à part.
 const CALENDRIERS = {mik:PERSONNES.mik, con:PERSONNES.con, hugo:PERSONNES.hugo};
 const EVENEMENTS = [
@@ -231,20 +236,35 @@ function taches(){
 }
 // Les prix : la banque d'Hugo en gros, puis chaque prix avec son coût.
 let aConfirmer = null;   // on touche « Échanger » une fois, puis « Confirmer »
+const montants = {};   // le montant en $ écrit à côté de chaque prix (avant d'échanger)
 function prix(){
-  const prochain = PRIX.filter(p => p.cout > banque).sort((a,b) => a.cout - b.cout)[0];
+  const dette = banque < 0;
   $('banque').innerHTML = `<div class="solde">${icone(MONNAIE.ico)}<b>${banque}</b><span>${MONNAIE.nom} dans la banque d'Hugo</span></div>
-    ${prochain ? `<div class="bar"><i style="width:${Math.min(100, banque / prochain.cout * 100)}%"></i></div>
-    <p class="note">Encore ${prochain.cout - banque} ${MONNAIE.nom} pour : ${esc(prochain.t)}</p>` : ''}`;
+    ${dette ? `<div class="bar"><i style="width:${Math.max(4, 100 - (-banque) / 35 * 100)}%"></i></div>
+    <p class="note">Hugo rembourse sa dette : encore ${-banque} ${MONNAIE.nom} avant de revenir à 0.</p>`
+            : `<p class="note">${ETOILES_PAR_DOLLAR} ${MONNAIE.nom} = 1 $</p>`}`;
   $('listePrix').innerHTML = PRIX.map((p, i) => {
-    const ok = banque >= p.cout, conf = aConfirmer === i;
-    return `<li class="prix ${ok?'':'loin'}"><span class="tuile" style="--c:var(--s-prix)">${icone('cadeau')}</span>
-      <span class="lbl">${esc(p.t)}</span><span class="gain">${p.cout}${icone(MONNAIE.ico)}</span>
+    const fixe = coutDe(p), dollars = p.dollars || montants[i] || '', cout = Math.round((+dollars || 0) * ETOILES_PAR_DOLLAR);
+    const ok = cout > 0 && banque >= cout, conf = aConfirmer === i;
+    return `<li class="prix ${ok?'':'loin'}"><span class="tuile" style="--c:var(--s-prix)">${icone(p.ico || 'cadeau')}</span>
+      <span class="lbl">${esc(p.t)}</span>
+      ${fixe ? `<span class="gain">${fixe}${icone(MONNAIE.ico)}</span>`
+             : `<label class="montant"><input type="number" min="1" step="0.01" inputmode="decimal" data-montant="${i}" value="${montants[i] || ''}" placeholder="0" aria-label="Montant en dollars">$</label>
+                <span class="gain">${cout || '–'}${icone(MONNAIE.ico)}</span>`}
       <button class="echanger ${conf?'conf':''}" data-prix="${i}" ${ok?'':'disabled'}>${conf ? 'Confirmer' : 'Échanger'}</button></li>`;
   }).join('');
   $('historique').innerHTML = ECHANGES.length ? '<div class="day">Déjà échangé</div>' +
-    ECHANGES.slice(-5).reverse().map(x => `<div class="hist">${esc(x.t)} <span>${x.date}</span></div>`).join('') : '';
+    ECHANGES.slice(-5).reverse().map(x => `<div class="hist">${esc(x.t)} <span>${x.cout ? x.cout + ' ' + MONNAIE.nom + ' · ' : ''}${x.date}</span></div>`).join('') : '';
 }
+// Écrire un montant : le coût en étoiles se calcule tout de suite (sans redessiner le champ).
+document.addEventListener('input', e => {
+  const c = e.target.closest('[data-montant]');
+  if (!c) return;
+  const i = +c.dataset.montant; montants[i] = c.value;
+  const li = c.closest('li'), cout = Math.round((+c.value || 0) * ETOILES_PAR_DOLLAR), ok = cout > 0 && banque >= cout;
+  li.querySelector('.gain').innerHTML = (cout || '–') + icone(MONNAIE.ico);
+  li.classList.toggle('loin', !ok); li.querySelector('.echanger').disabled = !ok;
+});
 // L'épicerie, regroupée par rayon, dans l'ordre du magasin.
 function epicerie(){
   $('listeEpicerie').innerHTML = ORDRE_RAYONS.map(r => {
@@ -365,12 +385,14 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-prix]');
   if (!b) return;
   const i = +b.dataset.prix, p = PRIX[i];
+  const dollars = p.dollars || +montants[i] || 0, cout = Math.round(dollars * ETOILES_PAR_DOLLAR);
   if (aConfirmer !== i){ aConfirmer = i; prix(); return; }
   aConfirmer = null;
-  if (banque >= p.cout){
-    banque -= p.cout;
-    ECHANGES.push({t:p.t, date:new Date().toLocaleDateString('fr-CA', {day:'numeric', month:'long'})});
-    signaler('banque', 'echange', {t: p.t, cout: p.cout});   // gardé dans le coffre (js/google.js)
+  if (cout > 0 && banque >= cout){
+    banque -= cout; delete montants[i];
+    const t = p.dollars ? p.t : `${p.t} (${dollars} $)`;
+    ECHANGES.push({t, cout, date:new Date().toLocaleDateString('fr-CA', {day:'numeric', month:'long'})});
+    signaler('banque', 'echange', {t, cout});   // gardé dans le coffre (js/google.js)
   }
   tout();
 });
@@ -391,9 +413,9 @@ function deplacerTache({t, de, vers}){
 }
 $('ajoutPrix').addEventListener('submit', e => {
   e.preventDefault();
-  const nom = $('prixNom').value.trim(), cout = parseInt($('prixCout').value, 10);
-  if (!nom || !(cout > 0)) return;
-  PRIX.push({t:nom, cout}); PRIX.sort((a,b) => a.cout - b.cout);
+  const nom = $('prixNom').value.trim(), dollars = parseFloat($('prixCout').value);
+  if (!nom) return;
+  PRIX.push(dollars > 0 ? {t:nom, dollars, ico:'cadeau'} : {t:nom, ico:'cadeau'});
   signaler('banque', 'prix', PRIX.slice());
   $('prixNom').value = ''; $('prixCout').value = ''; tout();
 });
