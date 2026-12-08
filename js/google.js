@@ -146,10 +146,12 @@ async function chargerTaches(problemes){
     chargerCommissions(problemes)
   ]);
 }
+let idEpicerie = null;
 async function chargerEpicerie(problemes){
   try {
     const listes = (await tasksDe(EPICERIE_CHEZ, 'users/@me/lists?maxResults=100')).items || [];
     const epi = listes.find(l => NOM_EPICERIE.test(l.title.trim()));
+    idEpicerie = epi && epi.id;   // gardé à part : utile même quand la liste est vide
     remplacer(EPICERIE, epi ? await lireListe(EPICERIE_CHEZ, epi.id) : []);
   } catch (e) { problemes.push('épicerie'); }
 }
@@ -204,7 +206,7 @@ function demarrerSansDemo(){
 // À qui appartient une liste de l'appli, et dans quelle liste Google va une nouvelle ligne?
 function destination(liste, x){
   if (liste === 'taches') return {p: x.pour || ongletTaches, listeId: '@default'};
-  if (liste === 'epicerie') return {p: EPICERIE_CHEZ, listeId: (EPICERIE.find(e => e.liste) || {}).liste};
+  if (liste === 'epicerie') return {p: EPICERIE_CHEZ, listeId: idEpicerie || (EPICERIE.find(e => e.liste) || {}).liste};
   if (liste === 'commissions'){
     const choix = document.getElementById('magasin');
     const mag = magasins.find(m => m.nom.toLowerCase() === String(x.magasin || '').toLowerCase())
