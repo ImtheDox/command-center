@@ -16,6 +16,7 @@ const ICONES = {
   poubelle: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   micro:    '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   piece:    '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/>',
+  crayon:   '<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>',
   plus:     '<path d="M12 5v14M5 12h14"/>',
   deplacer: '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
   minuterie:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/>',
@@ -218,20 +219,61 @@ function agenda(){
   }).join('');
 }
 // Une ligne cochable, réutilisée par les tâches, l'épicerie et les commissions.
+let enEdition = null;   // la ligne qu'on est en train de modifier (crayon)
 function ligne(x, i, liste, couleur){
+  if (x === enEdition) return `<li><form class="edition-ligne" data-i="${i}" data-l="${liste}">
+    <input name="t" value="${esc(x.t)}" aria-label="Texte">
+    ${x.etoiles != null ? `<label class="nb-etoiles"><input name="etoiles" type="number" min="0" max="20" inputmode="numeric" value="${x.etoiles}" aria-label="Étoiles">${icone(MONNAIE.ico)}</label>` : ''}
+    <button class="ok">Enregistrer</button><button type="button" class="annuler" data-annuler>Annuler</button>
+    <button type="button" class="supprimer" data-supprimer aria-label="Supprimer">${icone('poubelle')}</button></form></li>`;
   return `<li><button class="item ${x.fait?'done':''}" data-i="${i}" data-l="${liste}">
     <span class="cb">${icone('coche')}</span>
     ${liste === 'taches' ? `<span class="tuile" style="--c:${couleur}">${icone(iconePour(x))}</span>` : ''}
     <span><span class="lbl">${esc(x.t)}</span>${x.ou?`<span class="where">${esc(x.ou)}</span>`:''}</span>
     ${x.etoiles ? `<span class="gain">+${x.etoiles}${icone(MONNAIE.ico)}</span>` : ''}
+    <span class="crayon-item" data-modifier title="Modifier">${icone('crayon')}</span>
     <span class="poignee-item" data-poignee title="Glisser pour déplacer">${icone('poignee')}</span></button></li>`;
 }
+// Le crayon : modifier le texte (et les étoiles d'Hugo), ou supprimer.
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-modifier]')){
+    const it = e.target.closest('.item');
+    enEdition = LISTES[it.dataset.l]()[it.dataset.i]; tout();
+    const champ = document.querySelector('.edition-ligne input'); if (champ){ champ.focus(); champ.select(); }
+    return;
+  }
+  if (e.target.closest('[data-annuler]')){ enEdition = null; tout(); return; }
+  const sup = e.target.closest('[data-supprimer]');
+  if (sup){
+    const f = sup.closest('form'), l = LISTES[f.dataset.l](), x = l[f.dataset.i];
+    if (!sup.classList.contains('conf')){ sup.classList.add('conf'); sup.textContent = 'Supprimer?'; return; }   // 2 touchers
+    l.splice(l.indexOf(x), 1); enEdition = null;
+    signaler('retrait', f.dataset.l, x); tout();
+  }
+});
+document.addEventListener('submit', e => {
+  const f = e.target.closest('.edition-ligne');
+  if (!f) return;
+  e.preventDefault();
+  const x = LISTES[f.dataset.l]()[f.dataset.i], t = f.elements.t.value.trim();
+  if (!t) return;
+  x.t = t;
+  if (f.elements.etoiles){
+    const n = Math.max(0, parseInt(f.elements.etoiles.value, 10) || 0);
+    if (x.fait && n !== x.etoiles) gagnerEtoiles(n - x.etoiles);   // déjà cochée : on corrige la banque
+    x.etoiles = n;
+  }
+  enEdition = null;
+  signaler('modif', f.dataset.l, x);   // prévient Google (voir js/google.js)
+  tout();
+});
 function taches(){
   $('tabsTaches').innerHTML = Object.entries(PERSONNES).map(([id,p]) =>
     `<button role="tab" data-id="${id}" aria-selected="${id===ongletTaches}" style="--c:${p.couleur}"><i></i>${p.nom}<span>${TACHES[id].filter(x => !x.fait).length}</span></button>`).join('');
   // La banque d'Hugo, visible dans son onglet
   $('total').innerHTML = ongletTaches === 'hugo' ? `${icone(MONNAIE.ico)}${banque} ${MONNAIE.nom}` : '';
   $('listeTaches').className = ongletTaches === 'hugo' ? 'gros' : '';   // plus gros pour Hugo
+  document.querySelector('form[data-form="taches"]').classList.toggle('pour-hugo', ongletTaches === 'hugo');
   $('listeTaches').innerHTML = TACHES[ongletTaches].map((x,i) => ligne(x, i, 'taches', PERSONNES[ongletTaches].couleur)).join('');
 }
 // Les prix : la banque d'Hugo en gros, puis chaque prix avec son coût.
@@ -315,7 +357,7 @@ document.addEventListener('click', e => {
   const tab = e.target.closest('#tabsTaches button');
   if (tab){ ongletTaches = tab.dataset.id; taches(); return; }
   const it = e.target.closest('.item');
-  if (it && (vientDeGlisser || e.target.closest('[data-poignee]'))) return;   // on glissait : pas un « coche »
+  if (it && (vientDeGlisser || e.target.closest('[data-poignee], [data-modifier]'))) return;   // on glissait : pas un « coche »
   if (it){
     const x = LISTES[it.dataset.l]()[it.dataset.i]; x.fait = !x.fait;
     signaler('coche', it.dataset.l, x);   // prévient Google (voir js/google.js)
@@ -424,7 +466,10 @@ document.querySelectorAll('form.add[data-form]').forEach(f => f.addEventListener
   const champ = f.querySelector('input'), t = champ.value.trim();
   if (!t) return;
   const x = {t};
+  // Une tâche d'Hugo : le nombre d'étoiles choisi dans le petit champ (1 par défaut).
+  if (f.dataset.form === 'taches' && ongletTaches === 'hugo') x.etoiles = Math.max(0, parseInt(f.querySelector('[name=etoiles]').value, 10) || 1);
   LISTES[f.dataset.form]().push(x); champ.value = '';
+  if (f.elements.etoiles) f.elements.etoiles.value = 1;
   signaler('ajout', f.dataset.form, x);   // prévient Google (voir js/google.js)
   tout();
 }));

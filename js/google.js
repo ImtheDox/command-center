@@ -180,7 +180,7 @@ async function chargerBanque(problemes){
 }
 
 async function toutCharger(){
-  if (!session() || enCours) return;
+  if (!session() || enCours || enEdition) return;   // on n'efface pas une ligne en cours de modification
   const problemes = [];
   await Promise.all([chargerAgenda(problemes), chargerTaches(problemes), chargerBanque(problemes)]);
   if (enCours) return;            // un changement est parti pendant la lecture : on attend le prochain tour
@@ -260,6 +260,16 @@ ECOUTEURS.push((quoi, liste, x) => {
       }
       await tasksDe(x.qui, `lists/${x.liste}/tasks/${x.id}/move` + (precedent ? '?previous=' + precedent.id : ''), {method: 'POST'});
     });
+  }
+  if (quoi === 'modif' && x.id){
+    // Le nombre d'étoiles est gardé dans la note de la tâche (« 2 étoiles »).
+    let notes = x.notes || '';
+    if (x.etoiles != null){
+      notes = /\d+\s*(?:étoiles?|⭐)/i.test(notes) ? notes.replace(/\d+\s*(?:étoiles?|⭐)/i, `${x.etoiles} étoiles`)
+                                                  : (notes + `\n${x.etoiles} étoiles`).trim();
+    }
+    x.notes = notes;
+    envoyer(() => tasksDe(x.qui, `lists/${x.liste}/tasks/${x.id}`, {method: 'PATCH', body: JSON.stringify({title: x.t, notes})}));
   }
   if (quoi === 'retrait' && x.id){
     envoyer(() => tasksDe(x.qui, `lists/${x.liste}/tasks/${x.id}`, {method: 'DELETE'}));
