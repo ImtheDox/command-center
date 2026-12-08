@@ -219,3 +219,10 @@ footer{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wr
 .connexion .edit{background:var(--acc);color:#111;font-weight:600}
 #magasin{flex:0 0 auto;max-width:40%;border:1px solid var(--line);border-radius:12px;background:var(--soft);color:var(--ink);padding:0 10px}
 @media (max-width:700px){.connexion{margin:12px 14px 0}}
+
+/* Poignée ⋮⋮ pour glisser une ligne, et l'endroit où elle va atterrir */
+.poignee-item{display:grid;place-items:center;width:36px;height:44px;margin-left:auto;flex:none;color:var(--muted);touch-action:none;cursor:grab}
+.gain + .poignee-item{margin-left:0}
+.poignee-item .i{width:18px;height:18px}
+.place-ligne{list-style:none;border:2px dashed var(--acc);border-radius:14px;margin:4px 0}
+#listeEpicerie .day{list-style:none;margin-top:12px}

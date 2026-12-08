@@ -40,7 +40,8 @@ const ICONES = {
   douche:   '<path d="M4 21V8a4 4 0 0 1 8 0M8.5 8h7"/><path d="M10 12v.5M14 12v.5M12 15v.5M16 15v.5M10 18v.5M14 18v.5"/>',
   linge:    '<path d="M8 3L3 6l2 4 3-1v12h8V9l3 1 2-4-5-3a4 4 0 0 1-8 0z"/>',
   balai:    '<path d="M15 3l-3 9M7 12h8l2 9H5zM9.5 16v5M13 16v5"/>',
-  maison:   '<path d="M3 11l9-7 9 7M5 10v10h14V10"/>'
+  maison:   '<path d="M3 11l9-7 9 7M5 10v10h14V10"/>',
+  poignee:  '<circle class="f" cx="9" cy="6" r="1.5"/><circle class="f" cx="15" cy="6" r="1.5"/><circle class="f" cx="9" cy="12" r="1.5"/><circle class="f" cx="15" cy="12" r="1.5"/><circle class="f" cx="9" cy="18" r="1.5"/><circle class="f" cx="15" cy="18" r="1.5"/>'
 };
 // Fabrique le SVG d'une icône à partir de son nom.
 const icone = nom => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONES[nom]}</svg>`;
@@ -57,6 +58,29 @@ const MOTS_CLES = [
   [/garage|auto|pneu/i, 'auto'], [/épicerie|acheter/i, 'panier'], [/pyjama|dodo|coucher/i, 'lune']
 ];
 const iconePour = tache => tache.ico || (MOTS_CLES.find(([re]) => re.test(tache.t)) || [, 'coche'])[1];
+
+/* L'ÉPICERIE PAR RAYONS.
+   ORDRE_RAYONS : l'ordre dans lequel on marche dans le magasin (change-le pour ton épicerie!).
+   MOTS_RAYONS : quels mots vont dans quel rayon. Le premier qui correspond gagne,
+   alors les expressions précises (« beurre d'arachide ») passent avant les mots courts (« beurre »).
+   On écrit les mots SANS accents : l'appli les enlève avant de comparer. */
+const ORDRE_RAYONS = ['Fruits et légumes', 'Boulangerie', 'Viandes et protéines', 'Section bio',
+                      'Papeterie et entretien', 'Épicerie sèche et conserves', 'Collations',
+                      'Produits laitiers et œufs', 'Surgelés', 'Autres'];
+const MOTS_RAYONS = [
+  [/\bbio\b|biologique/, 'Section bio'],
+  [/congel|surgel|creme glacee|\bglace\b|frites|pizza|popsicle/, 'Surgelés'],
+  [/chips|chocolat|biscuit|bonbon|jujube|friandise|liqueur|boisson gazeuse|pepsi|coke|popcorn|mais souffle|croustille|collation|barre|gomme|cochonnerie|craquelin/, 'Collations'],
+  [/beurre d.arachide|lait de coco|thon|conserve|pates?\b|spaghetti|macaroni|riz|farine|sucre|cereale|gruau|soupe|sauce|ketchup|moutarde|mayo|huile|vinaigre|epice|\bsel\b|poivre\b|cafe|\bthe\b|noix|confiture|miel|sirop|haricot|lentille|pois chiche|bouillon|\beau\b/, 'Épicerie sèche et conserves'],
+  [/\bjus\b/, 'Produits laitiers et œufs'],   // avant les fruits : « jus d'orange » n'est pas une orange
+  [/pomme|banane|orange|raisin|fraise|bleuet|framboise|citron|lime|poire|peche|melon|ananas|mangue|kiwi|avocat|tomate|concombre|laitue|salade|epinard|carotte|celeri|oignon|\bail\b|patate|brocoli|chou|poivron|champignon|courgette|zucchini|\bmais\b|fruit|legume|persil|coriandre|basilic/, 'Fruits et légumes'],
+  [/pain|baguette|bagel|croissant|muffin|tortilla|pita|brioche|gateau/, 'Boulangerie'],
+  [/poulet|boeuf|porc|jambon|bacon|saucisse|steak|viande|hache|dinde|saumon|poisson|crevette|cretons|pepperoni|tofu|proteine|charcuterie/, 'Viandes et protéines'],
+  [/\blait\b|creme|beurre|fromage|yogourt|yaourt|\boeufs?\b|margarine|cottage|lait d.amande|\bjus\b/, 'Produits laitiers et œufs'],
+  [/papier|essuie|savon|shampo|dentifrice|brosse|deodorant|detergent|lessive|\bsacs?\b|poubelle|couche|mouchoir|pile|ampoule|nettoyant|eponge|vaisselle|papeterie|crayon|cahier/, 'Papeterie et entretien']
+];
+const sansAccents = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe');
+const rayonDe = x => x.rayon || (MOTS_RAYONS.find(([re]) => re.test(sansAccents(x.t))) || [, 'Autres'])[1];
 
 /* =====================================================================
    2. LES DONNÉES (fictives). Plus tard, elles viendront des API Google
@@ -192,7 +216,8 @@ function ligne(x, i, liste, couleur){
     <span class="cb">${icone('coche')}</span>
     ${liste === 'taches' ? `<span class="tuile" style="--c:${couleur}">${icone(iconePour(x))}</span>` : ''}
     <span><span class="lbl">${esc(x.t)}</span>${x.ou?`<span class="where">${esc(x.ou)}</span>`:''}</span>
-    ${x.etoiles ? `<span class="gain">+${x.etoiles}${icone(MONNAIE.ico)}</span>` : ''}</button></li>`;
+    ${x.etoiles ? `<span class="gain">+${x.etoiles}${icone(MONNAIE.ico)}</span>` : ''}
+    <span class="poignee-item" data-poignee title="Glisser pour déplacer">${icone('poignee')}</span></button></li>`;
 }
 function taches(){
   $('tabsTaches').innerHTML = Object.entries(PERSONNES).map(([id,p]) =>
@@ -218,7 +243,13 @@ function prix(){
   $('historique').innerHTML = ECHANGES.length ? '<div class="day">Déjà échangé</div>' +
     ECHANGES.slice(-5).reverse().map(x => `<div class="hist">${esc(x.t)} <span>${x.date}</span></div>`).join('') : '';
 }
-function epicerie(){ $('listeEpicerie').innerHTML = EPICERIE.map((x,i) => ligne(x,i,'epicerie')).join(''); }
+// L'épicerie, regroupée par rayon, dans l'ordre du magasin.
+function epicerie(){
+  $('listeEpicerie').innerHTML = ORDRE_RAYONS.map(r => {
+    const duRayon = EPICERIE.map((x, i) => [x, i]).filter(([x]) => rayonDe(x) === r);
+    return duRayon.length ? `<li class="day" data-rayon="${r}">${r}</li>` + duRayon.map(([x, i]) => ligne(x, i, 'epicerie')).join('') : '';
+  }).join('');
+}
 function commissions(){ $('listeCommissions').innerHTML = COMMISSIONS.map((x,i) => ligne(x,i,'commissions')).join(''); }
 function tout(){ agenda(); taches(); epicerie(); commissions(); prix(); barre(); }
 
@@ -236,6 +267,7 @@ document.addEventListener('click', e => {
   const tab = e.target.closest('#tabsTaches button');
   if (tab){ ongletTaches = tab.dataset.id; taches(); return; }
   const it = e.target.closest('.item');
+  if (it && (vientDeGlisser || e.target.closest('[data-poignee]'))) return;   // on glissait : pas un « coche »
   if (it){
     const x = LISTES[it.dataset.l]()[it.dataset.i]; x.fait = !x.fait;
     signaler('coche', it.dataset.l, x);   // prévient Google (voir js/google.js)
@@ -247,6 +279,59 @@ document.addEventListener('click', e => {
     tout();
   }
 });
+/* Glisser une ligne (avec la poignée ⋮⋮) pour changer l'ordre.
+   Dans l'épicerie, la glisser sous un autre rayon la change de rayon. */
+let vientDeGlisser = false;
+document.addEventListener('pointerdown', e => {
+  const poignee = e.target.closest('[data-poignee]');
+  if (!poignee) return;
+  e.preventDefault();
+  glisserLigne(e, poignee.closest('li'));
+});
+function glisserLigne(e, li){
+  const ul = li.parentElement, r = li.getBoundingClientRect(), dy = e.clientY - r.top;
+  const place = document.createElement('li');            // l'endroit où la ligne va atterrir
+  place.className = 'place-ligne'; place.style.height = r.height + 'px';
+  li.before(place);
+  li.classList.add('vole'); Object.assign(li.style, {width: r.width + 'px', left: r.left + 'px', top: r.top + 'px'});
+  const bouger = ev => {
+    li.style.top = (ev.clientY - dy) + 'px';
+    const autres = [...ul.children].filter(c => c !== li && c !== place);
+    const avant = autres.find(c => { const b = c.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
+    avant ? avant.before(place) : ul.append(place);
+  };
+  const lacher = () => {
+    removeEventListener('pointermove', bouger); removeEventListener('pointerup', lacher);
+    place.replaceWith(li); li.classList.remove('vole'); li.removeAttribute('style');
+    vientDeGlisser = true; setTimeout(() => vientDeGlisser = false, 50);
+    finirDeplacement(ul, li);
+  };
+  addEventListener('pointermove', bouger); addEventListener('pointerup', lacher);
+}
+// On relit l'ordre à l'écran et on l'applique à la liste.
+function finirDeplacement(ul, li){
+  const bouton = li.querySelector('.item'), liste = bouton.dataset.l, source = LISTES[liste]();
+  const deplace = source[bouton.dataset.i];
+  let rayon = null; const nouvelOrdre = [];
+  for (const el of ul.children){
+    if (el.classList.contains('day')){ rayon = el.dataset.rayon; continue; }
+    const b = el.querySelector('.item');
+    if (!b) continue;
+    const x = source[b.dataset.i];
+    if (x === deplace && liste === 'epicerie'){
+      const nouveau = rayon || (ul.querySelector('.day') || {}).dataset.rayon;
+      if (nouveau && nouveau !== rayonDe(x)){ x.rayon = nouveau; x.rayonChange = true; }
+    }
+    nouvelOrdre.push(x);
+  }
+  const affiche = liste === 'epicerie' ? ORDRE_RAYONS.flatMap(r => source.filter(x => rayonDe(x) === r)) : source;
+  const pareil = nouvelOrdre.every((x, i) => x === affiche[i]) && !deplace.rayonChange;
+  if (pareil) return tout();                  // rien n'a bougé : on ne dérange pas Google
+  source.length = 0; source.push(...nouvelOrdre);
+  signaler('deplacement', liste, deplace);   // prévient Google (voir js/google.js)
+  tout();
+}
+
 // Échanger un prix : 1er toucher = « Confirmer », 2e toucher = on retire les étoiles.
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-prix]');

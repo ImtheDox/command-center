@@ -120,7 +120,11 @@ async function chargerAgenda(problemes){
 /* ---------- Les tâches ---------- */
 // Une tâche Google devient une ligne de l'appli.
 function versLigne(t, p, listeId, extra = {}){
-  return {t: t.title, fait: t.status === 'completed', id: t.id, liste: listeId, qui: p, pos: t.position, ...extra};
+  const x = {t: t.title, fait: t.status === 'completed', id: t.id, liste: listeId, qui: p, pos: t.position, notes: t.notes || '', ...extra};
+  // Épicerie : un rayon choisi à la main est gardé dans la note (« Rayon : Boulangerie »).
+  const r = /Rayon\s*:\s*(.+)/i.exec(x.notes);
+  if (r && ORDRE_RAYONS.includes(r[1].trim())) x.rayon = r[1].trim();
+  return x;
 }
 async function lireListe(p, listeId, extra){
   const rep = await tasksDe(p, `lists/${listeId}/tasks?showCompleted=true&showHidden=false&maxResults=100`);
@@ -222,6 +226,19 @@ ECOUTEURS.push((quoi, liste, x) => {
       method: 'PATCH',
       body: JSON.stringify(x.fait ? {status: 'completed'} : {status: 'needsAction', completed: null})
     }));
+  }
+  if (quoi === 'deplacement' && x.id){
+    const l = LISTES[liste](), i = l.indexOf(x);
+    // La ligne juste au-dessus, dans la même liste Google (sinon : tout en haut).
+    const precedent = l.slice(0, i).reverse().find(y => y.liste === x.liste && y.id);
+    envoyer(async () => {
+      if (x.rayonChange){
+        delete x.rayonChange;
+        x.notes = (x.notes.replace(/Rayon\s*:.*$/im, '').trim() + '\nRayon : ' + x.rayon).trim();
+        await tasksDe(x.qui, `lists/${x.liste}/tasks/${x.id}`, {method: 'PATCH', body: JSON.stringify({notes: x.notes})});
+      }
+      await tasksDe(x.qui, `lists/${x.liste}/tasks/${x.id}/move` + (precedent ? '?previous=' + precedent.id : ''), {method: 'POST'});
+    });
   }
   if (quoi === 'retrait' && x.id){
     envoyer(() => tasksDe(x.qui, `lists/${x.liste}/tasks/${x.id}`, {method: 'DELETE'}));
