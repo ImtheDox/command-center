@@ -227,3 +227,8 @@ footer{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wr
 .place-ligne{list-style:none;border:2px dashed var(--acc);border-radius:14px;margin:4px 0}
 #listeEpicerie .day{list-style:none;margin-top:12px}
 #listeEpicerie .day.vide{opacity:.45}
+#listeEpicerie .day{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vider{font:inherit;font-size:12px;font-weight:600;color:var(--muted);background:none;border:1px solid currentColor;border-radius:999px;padding:4px 10px;cursor:pointer}
+.vider.confirmer{color:#ffb4a8}
+.vider-tout{list-style:none;display:flex;justify-content:center;margin:14px 0 4px}
+.vider-tout .vider{font-size:14px;padding:8px 16px}

@@ -248,9 +248,34 @@ function epicerie(){
   $('listeEpicerie').innerHTML = ORDRE_RAYONS.map(r => {
     const duRayon = EPICERIE.map((x, i) => [x, i]).filter(([x]) => rayonDe(x) === r);
     // Tous les rayons sont toujours affichés, même vides (on peut y glisser un aliment).
-    return `<li class="day${duRayon.length ? '' : ' vide'}" data-rayon="${r}">${r}</li>` + duRayon.map(([x, i]) => ligne(x, i, 'epicerie')).join('');
+    const achetes = duRayon.filter(([x]) => x.fait).length;
+    return `<li class="day${duRayon.length ? '' : ' vide'}" data-rayon="${r}"><span>${r}</span>`
+         + (achetes ? boutonVider(r, `Retirer ${achetes}`) : '') + `</li>`
+         + duRayon.map(([x, i]) => ligne(x, i, 'epicerie')).join('');
   }).join('');
+  // En bas : retirer tout ce qui est barré, d'un coup.
+  const total = EPICERIE.filter(x => x.fait).length;
+  if (total) $('listeEpicerie').insertAdjacentHTML('beforeend',
+    `<li class="vider-tout">${boutonVider('*', total > 1 ? `Retirer les ${total} aliments barrés` : `Retirer l’aliment barré`)}</li>`);
 }
+/* Retirer les aliments barrés : 1er toucher = « Confirmer? », 2e toucher = on les enlève (aussi dans Google). */
+let viderConfirme = null;
+const boutonVider = (rayon, texte) =>
+  `<button class="vider${viderConfirme === rayon ? ' confirmer' : ''}" data-vider="${rayon}">${viderConfirme === rayon ? 'Confirmer?' : texte}</button>`;
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-vider]');
+  if (!b) return;
+  const rayon = b.dataset.vider;
+  if (viderConfirme !== rayon){
+    viderConfirme = rayon; epicerie();
+    setTimeout(() => { if (viderConfirme === rayon){ viderConfirme = null; epicerie(); } }, 4000);
+    return;
+  }
+  viderConfirme = null;
+  const partis = EPICERIE.filter(x => x.fait && (rayon === '*' || rayonDe(x) === rayon));
+  partis.forEach(x => { EPICERIE.splice(EPICERIE.indexOf(x), 1); signaler('retrait', 'epicerie', x); });
+  tout();
+});
 function commissions(){ $('listeCommissions').innerHTML = COMMISSIONS.map((x,i) => ligne(x,i,'commissions')).join(''); }
 function tout(){ agenda(); taches(); epicerie(); commissions(); prix(); barre(); }
 
