@@ -460,9 +460,7 @@ async function ajouterDepuis(sources){
       const partie = await versPartie(s);
       let trouvees;
       // Si la 1re lecture revient incomplète, on réessaie une fois sans le « moule » (le schéma).
-      // 1er essai : réponse JSON libre (plus rapide). Si incomplète, 2e essai avec le « moule » (le schéma).
-      try { trouvees = await lireAvecGemini(partie, false); }
-      catch (err) { if (!/incomplète/.test(err.message)) throw err; trouvees = await lireAvecGemini(partie, true); }
+      trouvees = await lireAvecGemini(partie, false);   // un seul appel (pas de 2e essai : ça doublait le coût)
       if (!trouvees.length){ Object.assign(ligne, {etat: 'erreur', txt: `${s.nom} : aucune recette trouvée.`}); continue; }
       const faits = [];
       for (const r of trouvees){

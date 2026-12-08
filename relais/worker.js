@@ -32,8 +32,9 @@ const UN_AN = 365 * 24 * 3600;
 const MODELES_GEMINI = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 // Pour lire une recette (photo, PDF, texte) : recopier n'a pas besoin d'un « gros cerveau ».
 // On commence par les modèles légers et rapides, et on leur demande de peu réfléchir.
-// Gemini 4 Hydrogen (sorti le 12 nov. 2026) en premier : récent et rapide. Une recette coûte environ 1 ¢ avec lui.
-const MODELES_RECETTE = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite'];   // (les 2.5 sont retirés par Google)
+// SEULEMENT des modèles « lite » (les moins chers : environ 0,25 $ / 1,50 $ par million de jetons).
+// Recopier une recette n'a pas besoin d'un gros modèle. (Les 2.5 sont retirés par Google.)
+const MODELES_RECETTE = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite'];
 
 export default {
   async fetch(req, env){
@@ -48,7 +49,7 @@ export default {
       if (!moi) return cors(json({erreur: 'Pas connecté'}, 401));
 
       // ?long=1 : lire une photo ou un PDF de recette prend plus de temps qu'une phrase.
-      if (url.pathname === '/gemini' && req.method === 'POST') return cors(await (url.searchParams.has('long') ? geminiLong(req, env) : gemini(req, env)));
+      if (url.pathname === '/gemini' && req.method === 'POST') return cors(await (url.searchParams.has('long') ? geminiLong(req, env) : gemini(req, env, 9000, MODELES_GEMINI, true)));   // voix : « réfléchis peu » aussi
       if (url.pathname === '/recettes') return cors(await recettes(req, env));
       if (url.pathname === '/banque') return cors(await banque(req, env));
       if (url.pathname === '/moi') return cors(json({personne: moi, connectes: await connectes(env)}));
@@ -202,9 +203,10 @@ async function geminiLong(req, env){
   if (!env.GEMINI_API_KEY) throw erreur('La clé GEMINI_API_KEY manque dans Cloudflare.', 500);
   const brut = await req.json(), essais = [];
   for (const modele of MODELES_RECETTE){
-    for (const reflexion of ['minimal', 'low', null]){   // « réfléchis le moins possible », si le modèle l'accepte
+    // « Réfléchis le moins possible ». Jamais sans réglage : par défaut, la réflexion peut coûter très cher.
+    for (const reflexion of ['minimal', 'low']){
       const corps = {...brut};
-      if (reflexion) corps.generationConfig = {...(brut.generationConfig || {}), thinkingConfig: {thinkingLevel: reflexion}};
+      corps.generationConfig = {...(brut.generationConfig || {}), thinkingConfig: {thinkingLevel: reflexion}, maxOutputTokens: 6000};   // plafond de sortie
       const debut = Date.now(), arret = new AbortController();
       const premierMot = setTimeout(() => arret.abort(), 25000);
       try {
