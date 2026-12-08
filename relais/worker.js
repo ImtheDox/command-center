@@ -16,6 +16,8 @@
      POST /connecter                 une personne se connecte une fois avec Google
      GET  /moi                       qui suis-je, et qui est déjà connecté?
      ...  /api/<personne>/<chemin>   l'appli parle à Google au nom de <personne>
+     POST /gemini                    l'assistant vocal : on transmet la demande à Gemini
+   Et pour Gemini : GEMINI_API_KEY (type « Secret »).
    ===================================================================== */
 
 // Les seuls endroits chez Google où le relais accepte d'aller.
@@ -26,6 +28,8 @@ const GOOGLE = {
 // Le seul site qui a le droit de parler au relais : ton appli.
 const ORIGINE = 'https://imthedox.github.io';
 const UN_AN = 365 * 24 * 3600;
+// Le modèle Gemini utilisé par l'assistant (on peut le changer ici).
+const MODELE_GEMINI = 'gemini-3.8-flash';
 
 export default {
   async fetch(req, env){
@@ -39,6 +43,7 @@ export default {
       const moi = await verifierSession(req, env);
       if (!moi) return cors(json({erreur: 'Pas connecté'}, 401));
 
+      if (url.pathname === '/gemini' && req.method === 'POST') return cors(await gemini(req, env));
       if (url.pathname === '/moi') return cors(json({personne: moi, connectes: await connectes(env)}));
       const m = url.pathname.match(/^\/api\/(\w+)\/(.*)$/);
       if (m) return cors(await relayer(req, env, m[1], m[2] + url.search));
@@ -134,6 +139,19 @@ async function relayer(req, env, personne, chemin){
     body: ['GET', 'HEAD'].includes(req.method) ? undefined : await req.text()
   });
   return new Response(rep.body, {status: rep.status, headers: {'Content-Type': rep.headers.get('Content-Type') || 'application/json'}});
+}
+
+/* ---------- L'assistant : transmettre la demande à Gemini ----------
+   La clé Gemini reste ici, dans le coffre. L'appli envoie la phrase et la
+   liste des « outils » ; Gemini répond quel outil utiliser. */
+async function gemini(req, env){
+  if (!env.GEMINI_API_KEY) throw erreur('La clé GEMINI_API_KEY manque dans Cloudflare.', 500);
+  const rep = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELE_GEMINI}:generateContent`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY},
+    body: await req.text()
+  });
+  return new Response(rep.body, {status: rep.status, headers: {'Content-Type': 'application/json'}});
 }
 
 /* ---------- Petits outils ---------- */

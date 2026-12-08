@@ -164,11 +164,12 @@ async function toutCharger(){
 /* ---------- Envoyer les changements à Google ---------- */
 // À qui appartient une liste de l'appli, et dans quelle liste Google va une nouvelle ligne?
 function destination(liste, x){
-  if (liste === 'taches') return {p: ongletTaches, listeId: '@default'};
+  if (liste === 'taches') return {p: x.pour || ongletTaches, listeId: '@default'};
   if (liste === 'epicerie') return {p: EPICERIE_CHEZ, listeId: (EPICERIE.find(e => e.liste) || {}).liste};
   if (liste === 'commissions'){
     const choix = document.getElementById('magasin');
-    const mag = magasins.find(m => m.id === (choix && choix.value)) || magasins[0];
+    const mag = magasins.find(m => m.nom.toLowerCase() === String(x.magasin || '').toLowerCase())
+             || magasins.find(m => m.id === (choix && choix.value)) || magasins[0];
     if (mag) x.ou = mag.nom;
     return {p: COMMISSIONS_CHEZ, listeId: mag && mag.id};
   }
@@ -187,12 +188,17 @@ ECOUTEURS.push((quoi, liste, x) => {
       body: JSON.stringify(x.fait ? {status: 'completed'} : {status: 'needsAction', completed: null})
     }));
   }
+  if (quoi === 'retrait' && x.id){
+    envoyer(() => tasksDe(x.qui, `lists/${x.liste}/tasks/${x.id}`, {method: 'DELETE'}));
+  }
   if (quoi === 'ajout'){
     const {p, listeId} = destination(liste, x) || {};
     if (!listeId){ afficherEtat('Liste introuvable dans Google Tasks (Épicerie ou Commission - …).'); return; }
     Object.assign(x, {qui: p, liste: listeId});
     envoyer(async () => {
-      const t = await tasksDe(p, `lists/${listeId}/tasks`, {method: 'POST', body: JSON.stringify({title: x.t})});
+      const corps = {title: x.t};
+      if (x.etoiles) corps.notes = `${x.etoiles} étoiles`;   // pour les tâches d'Hugo
+      const t = await tasksDe(p, `lists/${listeId}/tasks`, {method: 'POST', body: JSON.stringify(corps)});
       x.id = t.id;
     });
   }
