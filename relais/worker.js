@@ -43,7 +43,9 @@ export default {
       const moi = await verifierSession(req, env);
       if (!moi) return cors(json({erreur: 'Pas connecté'}, 401));
 
-      if (url.pathname === '/gemini' && req.method === 'POST') return cors(await gemini(req, env));
+      // ?long=1 : lire une photo ou un PDF de recette prend plus de temps qu'une phrase.
+      if (url.pathname === '/gemini' && req.method === 'POST') return cors(await gemini(req, env, url.searchParams.has('long') ? 45000 : 9000));
+      if (url.pathname === '/recettes') return cors(await recettes(req, env));
       if (url.pathname === '/banque') return cors(await banque(req, env));
       if (url.pathname === '/moi') return cors(json({personne: moi, connectes: await connectes(env)}));
       const m = url.pathname.match(/^\/api\/(\w+)\/(.*)$/);
@@ -145,7 +147,7 @@ async function relayer(req, env, personne, chemin){
 /* ---------- L'assistant : transmettre la demande à Gemini ----------
    La clé Gemini reste ici, dans le coffre. L'appli envoie la phrase et la
    liste des « outils » ; Gemini répond quel outil utiliser. */
-async function gemini(req, env){
+async function gemini(req, env, delai = 9000){
   if (!env.GEMINI_API_KEY) throw erreur('La clé GEMINI_API_KEY manque dans Cloudflare.', 500);
   const corps = await req.text();
   const essais = [];   // ce qui s'est passé avec chaque modèle (pour comprendre une panne)
@@ -156,7 +158,7 @@ async function gemini(req, env){
         method: 'POST',
         headers: {'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY},
         body: corps,
-        signal: AbortSignal.timeout(9000)   // 9 secondes maximum par modèle
+        signal: AbortSignal.timeout(delai)   // 9 secondes maximum par modèle (45 pour une recette)
       });
       const texte = await rep.text();
       const duree = ((Date.now() - debut) / 1000).toFixed(1) + ' s';
@@ -169,7 +171,7 @@ async function gemini(req, env){
       if (![503, 429, 404, 500].includes(rep.status)) break;
     } catch (e) {
       console.log('gemini', modele, 'délai dépassé ou réseau', e.name);
-      essais.push(`${modele} : pas de réponse après 9 s`);
+      essais.push(`${modele} : pas de réponse après ${delai / 1000} s`);
     }
   }
   return json({erreur: 'Gemini : ' + essais.join(' · ')}, 502);
@@ -207,6 +209,29 @@ async function banque(req, env){
   b.rev += 1;
   await env.BADGES.put('banque', JSON.stringify(b));
   return json(b);
+}
+
+/* ---------- Le catalogue de recettes ----------
+   Gardé dans le coffre (clé « recettes ») : une liste de recettes.
+   GET /recettes : lire tout.  POST /recettes, un changement à la fois :
+     {ajout: recette}   {modif: recette}   {retrait: id} */
+async function recettes(req, env){
+  const liste = JSON.parse(await env.BADGES.get('recettes') || '[]');
+  if (req.method !== 'POST') return json(liste);
+  const op = await req.json();
+  const propre = r => {
+    const r2 = JSON.parse(JSON.stringify(r || {}));
+    if (!r2.titre || typeof r2.titre !== 'string') throw erreur('Recette sans titre', 400);
+    r2.id = String(r2.id || crypto.randomUUID()).slice(0, 60);
+    if (JSON.stringify(r2).length > 60000) throw erreur('Recette trop longue', 400);
+    return r2;
+  };
+  if (op.ajout){ const r = propre(op.ajout); liste.push(r); }
+  else if (op.modif){ const r = propre(op.modif), i = liste.findIndex(x => x.id === r.id); if (i < 0) throw erreur('Recette introuvable', 404); liste[i] = r; }
+  else if (op.retrait){ const i = liste.findIndex(x => x.id === op.retrait); if (i >= 0) liste.splice(i, 1); }
+  else throw erreur('Changement inconnu', 400);
+  await env.BADGES.put('recettes', JSON.stringify(liste));
+  return json(liste);
 }
 
 /* ---------- Petits outils ---------- */

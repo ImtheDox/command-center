@@ -1,0 +1,265 @@
+/* =====================================================================
+   RECETTES : le catalogue de la famille.
+   - Les recettes sont gardées dans le coffre du relais (Cloudflare KV), pas dans GitHub
+     (le dépôt est public, et les recettes des livres ne doivent pas s'y retrouver).
+   - Pour en ajouter : une photo, un fichier (PDF ou image, plusieurs d'un coup) ou du texte collé.
+     Gemini lit et renvoie la recette « en morceaux » (ingrédients séparés, étapes, étiquettes).
+   - La recherche « frigo » fouille dans les INGRÉDIENTS : « œuf » trouve tout ce qui en contient.
+   Ce fichier utilise des outils de app.js ($, esc, icone, sansAccents…) et de google.js (relais, session).
+   ===================================================================== */
+const RECETTES = [];
+let ongletRecettes = 'catalogue';       // 'catalogue' ou 'semaine'
+let recetteOuverte = null;              // l'id de la recette affichée en détail
+let rechercheRecette = '', etiquetteChoisie = '';
+let ajoutOuvert = false, journalAjout = [], supprimerRecette = null;
+
+/* Les étiquettes : surtout l'ingrédient principal (c'est ce qu'on cherche en ouvrant le frigo). */
+const ETIQUETTES = ['poulet', 'bœuf', 'porc', 'poisson', 'fruits de mer', 'végé', 'œufs', 'pâtes', 'soupe', 'salade', 'déjeuner', 'dessert', 'collation'];
+
+/* ---------- Lire et sauvegarder (par le relais) ---------- */
+async function chargerRecettes(){
+  if (!session()) return;
+  try { remplacerRecettes(await relais('/recettes')); } catch (e) { /* on garde ce qu'on a */ }
+}
+function remplacerRecettes(liste){ RECETTES.length = 0; RECETTES.push(...liste); recettes(); barre(); }
+async function sauverRecette(op){ remplacerRecettes(await relais('/recettes', {method: 'POST', body: JSON.stringify(op)})); }
+
+/* ---------- Chercher : par titre, étiquette ou ingrédient ---------- */
+// « Oeufs », « œuf », « OEUF » : tout devient « oeuf ».
+const normal = t => sansAccents(String(t || '')).replace(/\b(\w{3,}?)[sx]\b/g, '$1').trim();
+const FRACTIONS = {'½': .5, '¼': .25, '¾': .75, '⅓': 1 / 3, '⅔': 2 / 3};
+function quantiteDe(ing){   // « 6 œufs » → 6 ; « 1 ½ tasse » → 1.5 (sert à trier « qui en utilise le plus »)
+  const t = (ing.quantite || ing.texte || '').replace(/[½¼¾⅓⅔]/g, f => ' ' + FRACTIONS[f]);
+  const n = t.match(/\d+(?:[.,]\d+)?/g);
+  return n ? n.map(x => parseFloat(x.replace(',', '.'))).reduce((a, b) => a + b, 0) : 0;
+}
+const ingredientsDe = r => (r.groupes || []).flatMap(g => g.ingredients || []);
+function trouverRecettes(){
+  const termes = rechercheRecette.split(/,|\bet\b/).map(normal).filter(Boolean);
+  return RECETTES.map(r => {
+    if (etiquetteChoisie && !(r.etiquettes || []).includes(etiquetteChoisie)) return null;
+    let score = 0;
+    for (const terme of termes){
+      const ings = ingredientsDe(r).filter(i => normal((i.aliment || '') + ' ' + (i.texte || '')).includes(terme));
+      const ailleurs = normal(r.titre + ' ' + (r.etiquettes || []).join(' ')).includes(terme);
+      if (!ings.length && !ailleurs) return null;          // il faut TOUS les mots cherchés
+      score += ings.reduce((s, i) => s + (quantiteDe(i) || 1), 0) + (ailleurs ? .5 : 0);
+    }
+    return {r, score};
+  }).filter(Boolean)
+    .sort((a, b) => termes.length ? b.score - a.score : a.r.titre.localeCompare(b.r.titre, 'fr'))
+    .map(x => x.r);
+}
+
+/* ---------- Afficher ---------- */
+function recettes(){
+  const zone = $('zoneRecettes');
+  if (!zone) return;
+  const r = recetteOuverte && RECETTES.find(x => x.id === recetteOuverte);
+  if (r) { zone.innerHTML = ficheRecette(r); return; }
+  const onglets = `<div class="tabs" role="tablist">
+      <button role="tab" data-onglet-recettes="catalogue" aria-selected="${ongletRecettes === 'catalogue'}">Catalogue <span>${RECETTES.length}</span></button>
+      <button role="tab" data-onglet-recettes="semaine" aria-selected="${ongletRecettes === 'semaine'}">Cette semaine</button></div>`;
+  if (ongletRecettes === 'semaine'){
+    zone.innerHTML = onglets + `<p class="note vide-recettes">Bientôt : choisis une recette du catalogue et touche « Je la fais cette semaine ». Elle apparaîtra ici, et ses ingrédients pourront aller dans l’épicerie.</p>`;
+    return;
+  }
+  const trouvees = trouverRecettes();
+  const utilisees = ETIQUETTES.filter(e => RECETTES.some(x => (x.etiquettes || []).includes(e)));
+  zone.innerHTML = onglets + `
+    <div class="outils-recettes">
+      <input type="search" id="chercheRecette" value="${esc(rechercheRecette)}" placeholder="Dans le frigo? ex. œufs, épinards" aria-label="Chercher une recette ou un ingrédient">
+      <button class="ajouter-recette" data-ajout-recette aria-expanded="${ajoutOuvert}">${icone('plus')}Ajouter</button>
+    </div>
+    ${ajoutOuvert ? panneauAjout() : ''}
+    ${utilisees.length ? `<div class="etiquettes">${utilisees.map(e =>
+      `<button data-etiquette="${esc(e)}" aria-pressed="${etiquetteChoisie === e}">${esc(e)}</button>`).join('')}</div>` : ''}
+    <ul class="liste-recettes">${trouvees.map(x => `<li><button data-recette="${esc(x.id)}">
+      <span class="lbl">${esc(x.titre)}</span>
+      <span class="where">${[x.temps, ...(x.etiquettes || [])].filter(Boolean).map(esc).join(' · ')}${x.faiteLe ? ' · faite le ' + dateCourte(x.faiteLe) : ''}</span>
+      </button></li>`).join('') || `<li class="note vide-recettes">${RECETTES.length ? 'Aucune recette trouvée.' : 'Le catalogue est vide. Touche « Ajouter » pour ta première recette!'}</li>`}</ul>`;
+}
+function panneauAjout(){
+  return `<div class="panneau-ajout">
+    <div class="choix-ajout">
+      <label class="bouton-ajout">${icone('cell')}Photo<input type="file" accept="image/*" capture="environment" data-fichiers hidden></label>
+      <label class="bouton-ajout">${icone('livre')}Fichiers (PDF)<input type="file" accept="application/pdf,image/*" multiple data-fichiers hidden></label>
+    </div>
+    <form class="coller-recette"><textarea name="texte" rows="5" placeholder="Ou colle le texte d’une recette ici…" aria-label="Texte de la recette"></textarea>
+      <button>Convertir le texte</button></form>
+    ${journalAjout.length ? `<ul class="journal-ajout">${journalAjout.map(j => `<li class="${j.etat}">${esc(j.txt)}</li>`).join('')}</ul>` : ''}
+  </div>`;
+}
+function ficheRecette(r){
+  const conf = supprimerRecette === r.id;
+  return `<div class="fiche-recette">
+    <div class="barre-fiche">
+      <button class="retour-catalogue" data-fermer-recette>${icone('retour')}Catalogue</button>
+      <button data-imprimer>Imprimer / PDF</button>
+      <button class="supprimer ${conf ? 'conf' : ''}" data-supprimer-recette="${esc(r.id)}">${conf ? 'Supprimer?' : icone('poubelle')}</button>
+    </div>
+    ${contenuRecette(r)}
+    <form class="etiquettes-recette" data-etiquettes-de="${esc(r.id)}">
+      <input name="etiquettes" value="${esc((r.etiquettes || []).join(', '))}" aria-label="Étiquettes (séparées par des virgules)" placeholder="Étiquettes : poulet, végé…">
+      <button>Enregistrer</button></form>
+  </div>`;
+}
+// Le contenu d'une recette (sert à l'écran ET à l'impression).
+function contenuRecette(r){
+  const infos = [['Temps', r.temps], ['Portions', r.portions], ['Cuisson', r.cuisson], ['Ustensiles', r.ustensiles]].filter(([, v]) => v);
+  return `<h3 class="titre-recette">${esc(r.titre)}</h3>
+    ${infos.length ? `<dl class="infos-recette">${infos.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+    <div class="corps-recette">
+      <section><h4>Ingrédients</h4>${(r.groupes || []).map(g => `${g.nom ? `<h5>${esc(g.nom)}</h5>` : ''}
+        <ul class="ingredients">${(g.ingredients || []).map(i => `<li>${esc(i.texte)}</li>`).join('')}</ul>`).join('')}</section>
+      <section><h4>Étapes</h4><ol class="etapes">${(r.etapes || []).map(e => `<li>${esc(e)}</li>`).join('')}</ol>
+      ${r.notes ? `<p class="note">${esc(r.notes)}</p>` : ''}</section>
+    </div>`;
+}
+
+/* ---------- Toucher l'écran ---------- */
+document.addEventListener('click', e => {
+  const t = e.target;
+  const ong = t.closest('[data-onglet-recettes]');
+  if (ong){ ongletRecettes = ong.dataset.ongletRecettes; recettes(); return; }
+  if (t.closest('[data-ajout-recette]')){ ajoutOuvert = !ajoutOuvert; recettes(); return; }
+  const et = t.closest('[data-etiquette]');
+  if (et){ etiquetteChoisie = etiquetteChoisie === et.dataset.etiquette ? '' : et.dataset.etiquette; recettes(); return; }
+  const rec = t.closest('[data-recette]');
+  if (rec){ recetteOuverte = rec.dataset.recette; supprimerRecette = null; recettes(); $('zoneRecettes').scrollIntoView({block: 'nearest'}); return; }
+  if (t.closest('[data-fermer-recette]')){ recetteOuverte = null; recettes(); return; }
+  if (t.closest('[data-imprimer]')){ imprimerRecette(); return; }
+  const sup = t.closest('[data-supprimer-recette]');
+  if (sup){
+    const id = sup.dataset.supprimerRecette;
+    if (supprimerRecette !== id){ supprimerRecette = id; recettes(); return; }   // 2 touchers
+    supprimerRecette = null; recetteOuverte = null;
+    sauverRecette({retrait: id}).catch(err => alerteRecette(err));
+  }
+});
+document.addEventListener('input', e => {
+  if (e.target.id !== 'chercheRecette') return;
+  rechercheRecette = e.target.value;
+  const pos = e.target.selectionStart;
+  recettes();                                     // on redessine, puis on remet le curseur où il était
+  const champ = $('chercheRecette'); champ.focus(); champ.setSelectionRange(pos, pos);
+});
+document.addEventListener('submit', e => {
+  const f = e.target;
+  if (f.matches('.coller-recette')){
+    e.preventDefault();
+    const texte = f.elements.texte.value.trim();
+    if (texte) ajouterDepuis([{nom: 'Texte collé', texte}]);
+  }
+  if (f.matches('[data-etiquettes-de]')){
+    e.preventDefault();
+    const r = RECETTES.find(x => x.id === f.dataset.etiquettesDe);
+    r.etiquettes = f.elements.etiquettes.value.split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+    sauverRecette({modif: r}).catch(err => alerteRecette(err));
+  }
+});
+document.addEventListener('change', e => {
+  if (!e.target.matches('[data-fichiers]')) return;
+  const fichiers = [...e.target.files];
+  e.target.value = '';
+  if (fichiers.length) ajouterDepuis(fichiers.map(f => ({nom: f.name, fichier: f})));
+});
+function alerteRecette(err){ journalAjout.push({etat: 'erreur', txt: 'Oups : ' + err.message}); ajoutOuvert = true; recettes(); }
+
+/* ---------- Ajouter : Gemini lit la photo, le PDF ou le texte ---------- */
+const SCHEMA_RECETTE = {
+  type: 'OBJECT',
+  properties: {recettes: {type: 'ARRAY', items: {type: 'OBJECT', required: ['titre', 'groupes', 'etapes'], properties: {
+    titre: {type: 'STRING'}, portions: {type: 'STRING'}, temps: {type: 'STRING'},
+    cuisson: {type: 'STRING'}, ustensiles: {type: 'STRING'}, notes: {type: 'STRING'},
+    etiquettes: {type: 'ARRAY', items: {type: 'STRING'}},
+    groupes: {type: 'ARRAY', items: {type: 'OBJECT', properties: {
+      nom: {type: 'STRING'},
+      ingredients: {type: 'ARRAY', items: {type: 'OBJECT', required: ['texte', 'aliment'], properties: {
+        texte: {type: 'STRING'}, aliment: {type: 'STRING'}, quantite: {type: 'STRING'},
+        rayon: {type: 'STRING', enum: ORDRE_RAYONS}}}}}}},
+    etapes: {type: 'ARRAY', items: {type: 'STRING'}}}}}}
+};
+const CONSIGNES_RECETTE = `Tu transcris des recettes pour le catalogue d'une famille québécoise.
+Recopie FIDÈLEMENT la ou les recettes présentes (photo, PDF ou texte) en français. N'invente rien, ne change pas les quantités.
+S'il y a plusieurs recettes, renvoie-les toutes. S'il n'y a aucune recette, renvoie une liste vide.
+- groupes : les sections d'ingrédients telles qu'écrites (ex. « Farce », « Sauce »). Sans section : un seul groupe avec nom "".
+- texte : la ligne d'ingrédient complète (ex. « 1 contenant (475 g) de ricotta »).
+- aliment : l'aliment seul, au singulier, sans quantité (ex. « ricotta », « œuf », « épinard »).
+- quantite : la quantité seule (ex. « 475 g », « 2 », « ½ tasse »).
+- rayon : le rayon d'épicerie le plus probable parmi la liste.
+- etapes : une étape par élément, sans numéro au début. Ignore les lignes qui ne font pas partie de la recette.
+- etiquettes : 1 à 3 parmi ${ETIQUETTES.join(', ')} selon l'ingrédient PRINCIPAL. N'utilise jamais « santé » ni « rapide ».`;
+
+async function lireAvecGemini(partie){
+  const minuteur = new AbortController(), chrono = setTimeout(() => minuteur.abort(), 100000);
+  try {
+    const rep = await relais('/gemini?long=1', {method: 'POST', signal: minuteur.signal, body: JSON.stringify({
+      systemInstruction: {parts: [{text: CONSIGNES_RECETTE}]},
+      contents: [{role: 'user', parts: [partie, {text: 'Transcris la ou les recettes.'}]}],
+      generationConfig: {responseMimeType: 'application/json', responseSchema: SCHEMA_RECETTE}
+    })});
+    const texte = (rep.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+    return (JSON.parse(texte).recettes || []).filter(r => r.titre);
+  } catch (err) {
+    if (err.name === 'AbortError') throw new Error('Gemini a mis trop de temps.');
+    throw err;
+  } finally { clearTimeout(chrono); }
+}
+// Une photo de cell est grosse : on la réduit (1600 px) avant de l'envoyer. Un PDF part tel quel.
+async function versPartie(source){
+  if (source.texte) return {text: source.texte};
+  const f = source.fichier;
+  if (f.size > 15e6) throw new Error('fichier trop gros (15 Mo maximum)');
+  if (f.type === 'application/pdf') return {inlineData: {mimeType: 'application/pdf', data: await enBase64(f)}};
+  const img = await createImageBitmap(f), echelle = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = img.width * echelle; c.height = img.height * echelle;
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return {inlineData: {mimeType: 'image/jpeg', data: c.toDataURL('image/jpeg', .85).split(',')[1]}};
+}
+const enBase64 = f => new Promise((ok, non) => {
+  const l = new FileReader(); l.onload = () => ok(String(l.result).split(',')[1]); l.onerror = non; l.readAsDataURL(f);
+});
+async function ajouterDepuis(sources){
+  ajoutOuvert = true; journalAjout = [];
+  for (let n = 0; n < sources.length; n++){
+    const s = sources[n], ligne = {etat: 'encours', txt: `Lecture ${n + 1} / ${sources.length} : ${s.nom}…`};
+    journalAjout.push(ligne); recettes();
+    try {
+      const trouvees = await lireAvecGemini(await versPartie(s));
+      if (!trouvees.length){ Object.assign(ligne, {etat: 'erreur', txt: `${s.nom} : aucune recette trouvée.`}); continue; }
+      const faits = [];
+      for (const r of trouvees){
+        if (RECETTES.some(x => normal(x.titre) === normal(r.titre))){ faits.push(`« ${r.titre} » est déjà dans le catalogue`); continue; }
+        r.groupes.forEach(g => g.ingredients.forEach(i => { if (!ORDRE_RAYONS.includes(i.rayon)) i.rayon = rayonDe({t: i.aliment}); }));
+        r.etiquettes = (r.etiquettes || []).map(x => x.toLowerCase());
+        Object.assign(r, {id: crypto.randomUUID(), source: s.texte ? 'texte' : s.fichier.type === 'application/pdf' ? 'pdf' : 'photo', ajouteLe: new Date().toISOString()});
+        await sauverRecette({ajout: r});
+        faits.push(`« ${r.titre} » ajoutée`);
+      }
+      Object.assign(ligne, {etat: 'ok', txt: faits.join(' · ')});
+    } catch (err) {
+      Object.assign(ligne, {etat: 'erreur', txt: `${s.nom} : ${err.message}`});
+    }
+    recettes();
+  }
+  const coller = document.querySelector('.coller-recette textarea');
+  if (coller && journalAjout.every(j => j.etat === 'ok')) coller.value = '';
+}
+
+/* ---------- Imprimer (ou « Enregistrer en PDF » dans Chrome) ---------- */
+function imprimerRecette(){
+  const r = RECETTES.find(x => x.id === recetteOuverte);
+  if (!r) return;
+  let zone = $('impression');
+  if (!zone){ zone = document.createElement('div'); zone.id = 'impression'; document.body.append(zone); }
+  zone.innerHTML = contenuRecette(r);
+  document.body.classList.add('imprime');
+  setTimeout(() => { print(); document.body.classList.remove('imprime'); }, 50);
+}
+
+/* ---------- Au démarrage ---------- */
+recettes();
+chargerRecettes();
+setInterval(chargerRecettes, 5 * 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) chargerRecettes(); });

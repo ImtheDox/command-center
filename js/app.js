@@ -512,18 +512,28 @@ const SECTIONS = [
   {id:'taches', nom:'Tâches', ico:'coche', compte: () => TACHES[ongletTaches].filter(x => !x.fait).length},
   {id:'epicerie', nom:'Épicerie', ico:'panier', compte: () => EPICERIE.filter(x => !x.fait).length},
   {id:'commissions', nom:'Commissions', ico:'auto', compte: () => COMMISSIONS.filter(x => !x.fait).length},
-  {id:'prix', nom:'Prix', ico:'cadeau', compte: () => banque}
+  {id:'prix', nom:'Prix', ico:'cadeau', compte: () => banque},
+  {id:'recettes', nom:'Recettes', ico:'assiette', compte: () => typeof RECETTES === 'undefined' ? 0 : RECETTES.length}
 ];
-let vue = 'agenda';
+/* Sur le cell, la barre a 5 places : les sections moins visitées vont dans « Plus ». */
+const DANS_PLUS = ['recettes', 'prix'];
+let vue = 'agenda', plusOuvert = false;
 function barre(){
-  $('barre').innerHTML = SECTIONS.map(x => `<button data-vue="${x.id}" style="--s:var(--s-${x.id})" aria-current="${x.id===vue}">
+  const icones = SECTIONS.filter(x => !DANS_PLUS.includes(x.id)).map(x => `<button data-vue="${x.id}" style="--s:var(--s-${x.id})" aria-current="${x.id===vue}">
     ${icone(x.ico)}${x.nom}<b>${x.compte()}</b></button>`).join('');
+  const dansPlus = SECTIONS.filter(x => DANS_PLUS.includes(x.id));
+  $('barre').innerHTML = icones + `<button data-plus style="--s:var(--s-${DANS_PLUS.includes(vue) ? vue : 'prix'})" aria-current="${DANS_PLUS.includes(vue)}" aria-expanded="${plusOuvert}">
+    ${icone('plus')}Plus</button>` + (plusOuvert ? `<div class="menu-plus">${dansPlus.map(x =>
+      `<button data-vue="${x.id}" style="--s:var(--s-${x.id})">${icone(x.ico)}${x.nom}<b>${x.compte()}</b></button>`).join('')}</div>` : '');
   document.querySelectorAll('[data-carte]').forEach(c => c.classList.toggle('vue', c.dataset.carte === vue));
   // Le nombre affiché sur les tuiles (ex. « 5 articles »)
-  const mots = {agenda:'aujourd\u2019hui', taches:'à faire', epicerie:'articles', commissions:'à faire', prix: MONNAIE.nom + ' pour Hugo'};
+  const mots = {agenda:'aujourd\u2019hui', taches:'à faire', epicerie:'articles', commissions:'à faire', prix: MONNAIE.nom + ' pour Hugo', recettes:'recettes'};
   SECTIONS.forEach(x => document.querySelectorAll(`[data-nb="${x.id}"]`).forEach(el => el.textContent = `${x.compte()} ${mots[x.id]}`));
 }
-$('barre').addEventListener('click', e => { const b = e.target.closest('[data-vue]'); if (b){ vue = b.dataset.vue; barre(); scrollTo(0, 0); } });
+$('barre').addEventListener('click', e => {
+  if (e.target.closest('[data-plus]')){ plusOuvert = !plusOuvert; barre(); return; }
+  const b = e.target.closest('[data-vue]'); if (b){ vue = b.dataset.vue; plusOuvert = false; barre(); scrollTo(0, 0); }
+});
 
 
 /* Plein écran : toucher le titre d'une section l'agrandit ; « Retour » la remet à sa place. */

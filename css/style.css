@@ -13,7 +13,7 @@
   --bg:#0e0f13; --card:#181a20; --ink:#f1f1f3; --muted:#a3a7b0; --line:#2d313b; --soft:#22252d;
   --ciel:linear-gradient(120deg,#22374a,#13161c); --acc:#a9d4f5;   /* en-tête et couleur d'accent : fixes */
   /* Une couleur par SECTION : on la retrouve sur le titre et dans la barre du cellulaire */
-  --s-agenda:#4fc3c7; --s-taches:#5fc48a; --s-epicerie:#f2c94c; --s-commissions:#b48cf2; --s-prix:#ff8a8a;
+  --s-agenda:#4fc3c7; --s-taches:#5fc48a; --s-epicerie:#f2c94c; --s-commissions:#b48cf2; --s-prix:#ff8a8a; --s-recettes:#f5a25d;
   --mik:#4b8ff0; --con:#d6487e; --hugo:#ee8a1c; --or:#e3a21a;
 }
 
@@ -66,7 +66,7 @@ main{display:grid;grid-template-columns:1fr 1.25fr;grid-template-rows:minmax(0,1
 /* Le petit carré de couleur avec l'icône : on reconnaît la section d'un coup d'œil */
 .card h2>.i{width:34px;height:34px;padding:7px;border-radius:10px;color:#111;background:var(--s);stroke-width:2.2}
 [data-carte=agenda]{--s:var(--s-agenda)} [data-carte=taches]{--s:var(--s-taches)}
-[data-carte=epicerie]{--s:var(--s-epicerie)} [data-carte=commissions]{--s:var(--s-commissions)} [data-carte=prix]{--s:var(--s-prix)}
+[data-carte=epicerie]{--s:var(--s-epicerie)} [data-carte=commissions]{--s:var(--s-commissions)} [data-carte=prix]{--s:var(--s-prix)} [data-carte=recettes]{--s:var(--s-recettes)}
 .card{border-top:3px solid var(--s)}
 .card h2 em{margin-left:auto;font-style:normal;font-size:13px}
 .scroll{overflow:auto;min-height:0}
@@ -258,3 +258,55 @@ form[data-form="taches"].pour-hugo .nb-etoiles{display:flex}
 .liste-archive .item{opacity:.75}
 .date-faite{flex:none;margin-left:8px;color:var(--muted);font-size:13px}
 #archive > .vider{display:block;margin:4px auto 0}
+/* ---------- Recettes ---------- */
+#zoneRecettes .tabs{margin-bottom:12px}
+.outils-recettes{display:flex;gap:8px;margin-bottom:10px}
+.outils-recettes input{flex:1;min-width:0;min-height:44px;font-size:16px;padding:0 14px;border:0;border-radius:12px;background:var(--soft);color:var(--ink)}
+.ajouter-recette{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font:inherit;font-weight:700}
+.ajouter-recette .i{width:18px;height:18px}
+.panneau-ajout{background:var(--soft);border-radius:14px;padding:12px;margin-bottom:12px;display:grid;gap:10px}
+.choix-ajout{display:flex;gap:8px;flex-wrap:wrap}
+.bouton-ajout{flex:1 1 140px;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-weight:600;cursor:pointer}
+.bouton-ajout .i{width:20px;height:20px;color:var(--s-recettes)}
+.coller-recette{display:grid;gap:8px}
+.coller-recette textarea{width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);resize:vertical}
+.coller-recette button,.etiquettes-recette button,.barre-fiche button{min-height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-weight:600;border:1px solid var(--line)}
+.journal-ajout{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:14px}
+.journal-ajout .ok{color:#7fd6a0} .journal-ajout .erreur{color:#ffb4a8} .journal-ajout .encours{color:var(--muted)}
+.etiquettes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.etiquettes button{min-height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:none;color:var(--muted);font:inherit;font-size:14px}
+.etiquettes button[aria-pressed=true]{background:var(--s-recettes);border-color:var(--s-recettes);color:#111;font-weight:600}
+.liste-recettes{margin:0;padding:0;list-style:none}
+.liste-recettes button{display:grid;gap:2px;width:100%;text-align:left;padding:12px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;cursor:pointer}
+.liste-recettes .lbl{font-size:17px;font-weight:600}
+.vide-recettes{padding:12px 4px;list-style:none}
+.barre-fiche{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.barre-fiche .retour-catalogue{display:flex;align-items:center;gap:6px;margin-right:auto}
+.barre-fiche .i{width:18px;height:18px}
+.barre-fiche .supprimer{color:#ffb4a8;display:grid;place-items:center}
+.titre-recette{font:600 24px/1.2 var(--titre);margin:8px 0 10px}
+.infos-recette{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 14px}
+.infos-recette dt{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.infos-recette dd{margin:0;font-size:15px}
+.corps-recette{display:grid;grid-template-columns:minmax(220px,1fr) 2fr;gap:24px}
+.corps-recette h4{font:600 16px var(--titre);color:var(--s-recettes);margin:0 0 8px}
+.corps-recette h5{font-size:14px;color:var(--muted);margin:10px 0 4px}
+.ingredients{margin:0;padding-left:18px;display:grid;gap:4px}
+.etapes{margin:0;padding-left:22px;display:grid;gap:10px;font-size:17px;line-height:1.45}
+.etiquettes-recette{display:flex;gap:8px;margin-top:18px}
+.etiquettes-recette input{flex:1;min-width:0;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:var(--soft);color:var(--ink);font:inherit}
+@media (max-width:700px){ .corps-recette{grid-template-columns:1fr} }
+/* Cellulaire : le menu « Plus » */
+.menu-plus{position:absolute;right:8px;bottom:calc(100% + 8px);display:grid;gap:4px;padding:8px;border-radius:16px;background:#1d2027;border:1px solid var(--line);box-shadow:0 10px 30px #0008}
+.menu-plus button{display:flex !important;align-items:center;gap:10px;min-height:48px !important;padding:0 16px 0 8px;font-size:15px !important;color:var(--ink) !important}
+.menu-plus b{position:static !important;margin-left:auto}
+/* Impression d'une recette (ou « Enregistrer en PDF ») : seulement la recette, en noir sur blanc */
+#impression{display:none}
+@media print{
+  body.imprime > *:not(#impression){display:none !important}
+  @page{margin:16mm}
+  html:has(body.imprime),body.imprime{background:#fff !important;color:#000 !important}
+  body.imprime #impression *{color:#000 !important}
+  body.imprime #impression{display:block;color:#000;font-size:12pt}
+  #impression .corps-recette h4,#impression .infos-recette dt,#impression h5{color:#000}
+}
