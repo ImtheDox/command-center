@@ -230,9 +230,8 @@ async function geminiLong(req, env){
         try {
           for (;;){
             const {value, done} = await lecteur.read();
-            if (done) break;
-            tampon += value;
-            const lignes = tampon.split('\n'); tampon = lignes.pop();
+            if (!done) tampon += value;
+            const lignes = tampon.split('\n'); tampon = done ? '' : lignes.pop();   // à la fin, on lit aussi le dernier bout
             for (const l of lignes){
               if (!l.startsWith('data:')) continue;
               const morceau = JSON.parse(l.slice(5));
@@ -241,6 +240,7 @@ async function geminiLong(req, env){
               if (!commence && parts.length){ commence = true; clearTimeout(premierMot); }
               texte += parts.filter(p => !p.thought).map(p => p.text || '').join('');
             }
+            if (done) break;
           }
         } finally { clearTimeout(limite); clearTimeout(premierMot); }
         console.log('gemini-long', modele, reflexion, 'ok', ((Date.now() - debut) / 1000).toFixed(1) + ' s', texte.length + ' car.');
