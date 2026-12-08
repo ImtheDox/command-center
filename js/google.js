@@ -96,7 +96,7 @@ async function chargerAgenda(problemes){
   const fin = new Date(debut); fin.setDate(fin.getDate() + 2);
   const hm = d => `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
   const tous = [];
-  for (const p of Object.keys(PERSONNES)){
+  await Promise.all(Object.keys(PERSONNES).map(async p => {   // les 3 agendas en même temps
     try {
       const rep = await agendaDe(p, `calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=50` +
         `&timeMin=${encodeURIComponent(debut.toISOString())}&timeMax=${encodeURIComponent(fin.toISOString())}`);
@@ -112,7 +112,7 @@ async function chargerAgenda(problemes){
                    titre: e.summary || '(sans titre)', cal: p, lieu: e.location});
       }
     } catch (e) { problemes.push('agenda de ' + PERSONNES[p].nom); }
-  }
+  }));
   tous.sort((a, b) => a.jour - b.jour || a.tri - b.tri);
   remplacer(EVENEMENTS, tous);
 }
@@ -132,22 +132,30 @@ async function lireListe(p, listeId, extra){
 const etoilesDe = t => { const m = /(\d+)\s*(?:étoiles?|⭐)/i.exec(t.notes || ''); return {etoiles: m ? +m[1] : 1}; };
 
 async function chargerTaches(problemes){
-  for (const p of Object.keys(PERSONNES)){
-    try { remplacer(TACHES[p], await lireListe(p, '@default', p === 'hugo' ? etoilesDe : {})); }
-    catch (e) { problemes.push('tâches de ' + PERSONNES[p].nom); }
-  }
+  // Tout part en même temps : les 3 listes de tâches, l'épicerie et les commissions.
+  await Promise.all([
+    ...Object.keys(PERSONNES).map(async p => {
+      try { remplacer(TACHES[p], await lireListe(p, '@default', p === 'hugo' ? etoilesDe : {})); }
+      catch (e) { problemes.push('tâches de ' + PERSONNES[p].nom); }
+    }),
+    chargerEpicerie(problemes),
+    chargerCommissions(problemes)
+  ]);
+}
+async function chargerEpicerie(problemes){
   try {
     const listes = (await tasksDe(EPICERIE_CHEZ, 'users/@me/lists?maxResults=100')).items || [];
     const epi = listes.find(l => NOM_EPICERIE.test(l.title.trim()));
     remplacer(EPICERIE, epi ? await lireListe(EPICERIE_CHEZ, epi.id) : []);
   } catch (e) { problemes.push('épicerie'); }
+}
+async function chargerCommissions(problemes){
   try {
     const listes = (await tasksDe(COMMISSIONS_CHEZ, 'users/@me/lists?maxResults=100')).items || [];
     magasins = listes.map(l => ({id: l.id, m: NOM_COMMISSION.exec(l.title.trim())}))
                      .filter(l => l.m).map(l => ({id: l.id, nom: l.m[1]}));
-    const toutes = [];
-    for (const mag of magasins) toutes.push(...await lireListe(COMMISSIONS_CHEZ, mag.id, {ou: mag.nom}));
-    remplacer(COMMISSIONS, toutes);
+    const parMagasin = await Promise.all(magasins.map(mag => lireListe(COMMISSIONS_CHEZ, mag.id, {ou: mag.nom})));
+    remplacer(COMMISSIONS, parMagasin.flat());
     choixMagasin();
   } catch (e) { problemes.push('commissions'); }
 }
@@ -158,7 +166,34 @@ async function toutCharger(){
   const problemes = [];
   await Promise.all([chargerAgenda(problemes), chargerTaches(problemes)]);
   if (enCours) return;            // un changement est parti pendant la lecture : on attend le prochain tour
-  tout(); noterMiseAJour(problemes);
+  tout(); noterMiseAJour(problemes); garderCopie();
+}
+
+/* ---------- Au démarrage : jamais de données inventées quand on est connecté ----------
+   On montre la dernière copie gardée dans l'appareil (si elle date d'aujourd'hui),
+   sinon des listes vides avec « Chargement… », le temps que Google réponde. */
+const COPIE = 'cc-copie';
+const aujourdhui = () => new Date().toDateString();
+function garderCopie(){
+  try {
+    localStorage.setItem(COPIE, JSON.stringify({jour: aujourdhui(), EVENEMENTS, TACHES, EPICERIE, COMMISSIONS, magasins}));
+  } catch (e) {}
+}
+function demarrerSansDemo(){
+  let c = null;
+  try { c = JSON.parse(localStorage.getItem(COPIE)); } catch (e) {}
+  const fraiche = c && c.jour === aujourdhui();
+  remplacer(EVENEMENTS, fraiche ? c.EVENEMENTS : []);
+  for (const p of Object.keys(TACHES)) remplacer(TACHES[p], c ? c.TACHES[p] || [] : []);
+  remplacer(EPICERIE, c ? c.EPICERIE : []);
+  remplacer(COMMISSIONS, c ? c.COMMISSIONS : []);
+  if (c && c.magasins){ magasins = c.magasins; choixMagasin(); }
+  tout();
+  if (!c){
+    const attente = '<div class="day">Chargement…</div>';
+    ['agenda', 'listeTaches', 'listeEpicerie', 'listeCommissions'].forEach(id => $(id).innerHTML = attente);
+  }
+  document.querySelector('footer span').textContent = 'Chargement des données…';
 }
 
 /* ---------- Envoyer les changements à Google ---------- */
@@ -221,6 +256,7 @@ function choixMagasin(){
 
 /* ---------- Démarrage ---------- */
 afficherEtat();
+if (session()) demarrerSansDemo();
 toutCharger();
 setInterval(toutCharger, RAFRAICHIR_MS);
 // Quand on revient sur l'appli (cell sorti de la poche), on relit tout de suite.

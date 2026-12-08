@@ -108,8 +108,9 @@ const COMMISSIONS = [
   {t:'Retourner le colis', ou:'Bureau de poste'}
 ];
 // Météo fictive par thème (la vraie viendra d'Open-Meteo pour Montmagny).
-const METEO = {t:-7, txt:'Neige légère', icone:'neige'};
-const PREVISIONS = [{i:'neige',max:-4,min:-12},{i:'nuage',max:-6,min:-14},{i:'soleil',max:-8,min:-17},{i:'soleil',max:-3,min:-10},{i:'pluie',max:2,min:-3}];
+// Avant que la vraie météo arrive, on n'affiche rien d'inventé.
+const METEO = {t:'--', txt:'Chargement', icone:'nuage'};
+const PREVISIONS = [];
 // Ce que « l'assistant » comprend quand on parle (simulé).
 const PHRASES = [
   // Une minuterie : elle apparaît en bas de l'écran et sonne à la fin.

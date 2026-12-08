@@ -13,7 +13,7 @@
 const Ecoute = window.SpeechRecognition || window.webkitSpeechRecognition;
 const NOMS_GEMINI = {mik: 'mik', caro: 'con', hugo: 'hugo'};   // Gemini dit « caro », l'appli dit « con »
 let ecoute = null;
-const de = p => /^[aeiouh]/i.test(PERSONNES[p].nom) ? `d’${PERSONNES[p].nom}` : `de ${PERSONNES[p].nom}`;   // « d’Hugo », « de Mik »
+const dePersonne = p => /^[aeiouh]/i.test(PERSONNES[p].nom) ? `d’${PERSONNES[p].nom}` : `de ${PERSONNES[p].nom}`;   // « d’Hugo », « de Mik »
 
 /* ---------- Les OUTILS que Gemini peut utiliser ----------
    Pour en ajouter un : le décrire ici, puis écrire ce qu'il fait dans FAIRE plus bas. */
@@ -72,7 +72,7 @@ const FAIRE = {
     const p = NOMS_GEMINI[personne], x = {t: texte, pour: p};
     if (p === 'hugo') x.etoiles = etoiles || 1;
     TACHES[p].push(x); signaler('ajout', 'taches', x); ongletTaches = p;
-    return `« ${texte} » ajouté aux tâches ${de(p)}.`;
+    return `« ${texte} » ajouté aux tâches ${dePersonne(p)}.`;
   },
   ajouter_epicerie({articles}){
     articles.forEach(t => { const x = {t}; EPICERIE.push(x); signaler('ajout', 'epicerie', x); });
@@ -97,7 +97,7 @@ const FAIRE = {
     const y = {t: x.t, pour: b};
     if (b === 'hugo') y.etoiles = etoiles || 1;
     TACHES[b].push(y); signaler('ajout', 'taches', y); ongletTaches = b;
-    return `« ${x.t} » est maintenant dans les tâches ${de(b)}.`;
+    return `« ${x.t} » est maintenant dans les tâches ${dePersonne(b)}.`;
   },
   minuterie({minutes, nom}){
     demarrerMinuterie(minutes, nom);
