@@ -82,8 +82,8 @@ function recettes(){
 function panneauAjout(){
   return `<div class="panneau-ajout">
     <div class="choix-ajout">
-      <label class="bouton-ajout">${icone('cell')}Photo<input type="file" accept="image/*" capture="environment" data-fichiers hidden></label>
-      <label class="bouton-ajout">${icone('livre')}Fichiers (PDF)<input type="file" accept="application/pdf,image/*" multiple data-fichiers hidden></label>
+      <label class="bouton-ajout" for="fichierPhoto">${icone('cell')}Photo</label>
+      <label class="bouton-ajout" for="fichiersRecette">${icone('livre')}Fichiers (PDF)</label>
     </div>
     <form class="coller-recette"><textarea name="texte" rows="5" placeholder="Ou colle le texte d’une recette ici…" aria-label="Texte de la recette"></textarea>
       <button>Convertir le texte</button></form>
@@ -259,6 +259,11 @@ function imprimerRecette(){
 }
 
 /* ---------- Au démarrage ---------- */
+/* Les champs « fichier » restent HORS de la zone qu'on redessine : pendant que l'appareil photo
+   est ouvert, l'appli peut se rafraîchir. Si le champ avait été remplacé, la photo serait perdue. */
+document.body.insertAdjacentHTML('beforeend',
+  `<input type="file" id="fichierPhoto" accept="image/*" capture="environment" data-fichiers hidden>
+   <input type="file" id="fichiersRecette" accept="application/pdf,image/*" multiple data-fichiers hidden>`);
 recettes();
 chargerRecettes();
 setInterval(chargerRecettes, 5 * 60000);
