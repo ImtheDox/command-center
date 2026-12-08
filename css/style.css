@@ -226,3 +226,4 @@ footer{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wr
 .poignee-item .i{width:18px;height:18px}
 .place-ligne{list-style:none;border:2px dashed var(--acc);border-radius:14px;margin:4px 0}
 #listeEpicerie .day{list-style:none;margin-top:12px}
+#listeEpicerie .day.vide{opacity:.45}

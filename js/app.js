@@ -247,7 +247,8 @@ function prix(){
 function epicerie(){
   $('listeEpicerie').innerHTML = ORDRE_RAYONS.map(r => {
     const duRayon = EPICERIE.map((x, i) => [x, i]).filter(([x]) => rayonDe(x) === r);
-    return duRayon.length ? `<li class="day" data-rayon="${r}">${r}</li>` + duRayon.map(([x, i]) => ligne(x, i, 'epicerie')).join('') : '';
+    // Tous les rayons sont toujours affichés, même vides (on peut y glisser un aliment).
+    return `<li class="day${duRayon.length ? '' : ' vide'}" data-rayon="${r}">${r}</li>` + duRayon.map(([x, i]) => ligne(x, i, 'epicerie')).join('');
   }).join('');
 }
 function commissions(){ $('listeCommissions').innerHTML = COMMISSIONS.map((x,i) => ligne(x,i,'commissions')).join(''); }
