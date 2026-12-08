@@ -340,9 +340,13 @@ form[data-form="taches"].pour-hugo .nb-etoiles{display:flex}
 .choix-ingredients ul{margin:6px 0 10px;padding:0;list-style:none;display:grid;gap:2px}
 .groupe-ing{font-size:13px;color:var(--muted);margin-top:6px}
 .ing-choix{display:flex;align-items:center;gap:10px;min-height:40px}
-.ing-choix input{width:22px;height:22px;accent-color:var(--s-recettes)}
+.ing-choix input{flex:0 0 22px;width:22px;height:22px;margin:0;accent-color:var(--s-recettes)}
+.ing-choix span{flex:1;min-width:0}
 .ing-choix small{color:var(--muted);margin-left:auto}
 .choix-ingredients .ok{min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font:inherit;font-weight:700}
 .choix-ingredients .ok:disabled{opacity:.4}
 .bandeau-ok{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#1f3a2a;color:#b8f0cc;font-weight:600}
 .bandeau-ok .i{width:18px;height:18px}
+
+.tete-ingredients{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tete-ingredients button{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:600}

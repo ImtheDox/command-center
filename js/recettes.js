@@ -146,7 +146,8 @@ function choixIngredients(r){
     return `<li><label class="ing-choix"><input type="checkbox" data-ing="${n}" data-de="${esc(r.id)}" ${non.has(n) ? '' : 'checked'}>
       <span>${esc(i.texte)}</span>${dejaEpicerie(i) ? '<small>déjà dans l’épicerie</small>' : ''}</label></li>`; }).join('')}`).join('');
   const total = ingredientsDe(r).length - non.size;
-  return `<div class="choix-ingredients"><p class="note">Décoche ce dont tu n’as pas besoin.</p><ul>${lignes}</ul>
+  return `<div class="choix-ingredients"><div class="tete-ingredients"><p class="note">Décoche ce dont tu n’as pas besoin.</p>
+    <button type="button" data-tout-cocher="${esc(r.id)}">${non.size ? 'Tout cocher' : 'Tout décocher'}</button></div><ul>${lignes}</ul>
     <button class="ok" data-envoyer-epicerie="${esc(r.id)}" ${total ? '' : 'disabled'}>Ajouter ${total} à l’épicerie</button></div>`;
 }
 // « 1 contenant (475 g) de ricotta » → « Ricotta (475 g) ». Les doublons s'additionnent : « Mozzarella râpée (1 tasse + 1 tasse) ».
@@ -240,6 +241,12 @@ document.addEventListener('click', e => {
     sauverRecette({modif: r}).catch(err => alerteRecette(err));
     return;
   }
+  const tout_ = t.closest('[data-tout-cocher]');
+  if (tout_){
+    const r = RECETTES.find(x => x.id === tout_.dataset.toutCocher), non = coches[r.id];
+    if (non.size) non.clear(); else ingredientsDe(r).forEach((_, n) => non.add(n));   // tout cocher, ou tout décocher
+    recettes(); return;
+  }
   const ing = t.closest('[data-ingredients]');
   if (ing){ ingredientsOuverts = ingredientsOuverts === ing.dataset.ingredients ? null : ing.dataset.ingredients; recettes(); return; }
   const env = t.closest('[data-envoyer-epicerie]');
@@ -311,6 +318,7 @@ document.addEventListener('change', e => {
     el.checked ? non.delete(+el.dataset.ing) : non.add(+el.dataset.ing);
     const b = el.closest('.choix-ingredients').querySelector('[data-envoyer-epicerie]'), total = el.closest('ul').querySelectorAll('[data-ing]:checked').length;
     b.textContent = `Ajouter ${total} à l’épicerie`; b.disabled = !total;
+    el.closest('.choix-ingredients').querySelector('[data-tout-cocher]').textContent = non.size ? 'Tout cocher' : 'Tout décocher';
     return;
   }
   if (!e.target.matches('[data-fichiers]')) return;
