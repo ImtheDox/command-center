@@ -28,8 +28,8 @@ const GOOGLE = {
 // Le seul site qui a le droit de parler au relais : ton appli.
 const ORIGINE = 'https://imthedox.github.io';
 const UN_AN = 365 * 24 * 3600;
-// Le modèle Gemini utilisé par l'assistant (on peut le changer ici).
-const MODELE_GEMINI = 'gemini-3.8-flash';
+// Les modèles Gemini essayés, dans l'ordre : si le premier est débordé, on passe au suivant.
+const MODELES_GEMINI = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 
 export default {
   async fetch(req, env){
@@ -146,11 +146,17 @@ async function relayer(req, env, personne, chemin){
    liste des « outils » ; Gemini répond quel outil utiliser. */
 async function gemini(req, env){
   if (!env.GEMINI_API_KEY) throw erreur('La clé GEMINI_API_KEY manque dans Cloudflare.', 500);
-  const rep = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELE_GEMINI}:generateContent`, {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY},
-    body: await req.text()
-  });
+  const corps = await req.text();
+  let rep;
+  for (const modele of MODELES_GEMINI){
+    rep = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modele}:generateContent`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY},
+      body: corps
+    });
+    // 503 = « débordé », 429 = « trop de demandes », 404 = modèle inconnu : on essaie le suivant.
+    if (![503, 429, 404].includes(rep.status)) break;
+  }
   return new Response(rep.body, {status: rep.status, headers: {'Content-Type': 'application/json'}});
 }
 
