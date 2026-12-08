@@ -11,14 +11,14 @@ const RECETTES = [];
 let ongletRecettes = 'catalogue';       // 'catalogue' ou 'semaine'
 let recetteOuverte = null;              // l'id de la recette affichée en détail
 let rechercheRecette = '', etiquetteChoisie = '';
-let ajoutOuvert = false, journalAjout = [], supprimerRecette = null;
+let ajoutOuvert = false, journalAjout = [], supprimerRecette = null, enModification = false;
 
 /* Les étiquettes : surtout l'ingrédient principal (c'est ce qu'on cherche en ouvrant le frigo). */
 const ETIQUETTES = ['poulet', 'bœuf', 'porc', 'poisson', 'fruits de mer', 'végé', 'œufs', 'pâtes', 'soupe', 'salade', 'déjeuner', 'dessert', 'collation'];
 
 /* ---------- Lire et sauvegarder (par le relais) ---------- */
 async function chargerRecettes(){
-  if (!session()) return;
+  if (!session() || enModification) return;   // on ne redessine pas pendant qu'on modifie
   try { remplacerRecettes(await relais('/recettes')); } catch (e) { /* on garde ce qu'on a */ }
 }
 function remplacerRecettes(liste){ RECETTES.length = 0; RECETTES.push(...liste); recettes(); barre(); }
@@ -91,10 +91,12 @@ function panneauAjout(){
   </div>`;
 }
 function ficheRecette(r){
+  if (enModification) return formulaireRecette(r);
   const conf = supprimerRecette === r.id;
   return `<div class="fiche-recette">
     <div class="barre-fiche">
       <button class="retour-catalogue" data-fermer-recette>${icone('retour')}Catalogue</button>
+      <button data-modifier-recette>${icone('crayon')}Modifier</button>
       <button data-imprimer>Imprimer / PDF</button>
       <button class="supprimer ${conf ? 'conf' : ''}" data-supprimer-recette="${esc(r.id)}">${conf ? 'Supprimer?' : icone('poubelle')}</button>
     </div>
@@ -104,6 +106,44 @@ function ficheRecette(r){
       <button>Enregistrer</button></form>
   </div>`;
 }
+/* Modifier une recette : tout est en texte simple.
+   Ingrédients : une ligne par ingrédient ; une ligne qui commence par « ## » commence un groupe (ex. « ## Sauce »).
+   Étapes : une ligne par étape. */
+function formulaireRecette(r){
+  const ings = (r.groupes || []).map(g => (g.nom ? `## ${g.nom}\n` : '') + (g.ingredients || []).map(i => i.texte).join('\n')).join('\n');
+  const champ = (nom, etiquette, valeur) => `<label><span>${etiquette}</span><input name="${nom}" value="${esc(valeur || '')}"></label>`;
+  return `<form class="modif-recette" data-modif-recette="${esc(r.id)}">
+    <div class="barre-fiche"><button type="button" class="retour-catalogue" data-annuler-recette>${icone('retour')}Annuler</button>
+      <button class="ok">Enregistrer</button></div>
+    ${champ('titre', 'Titre', r.titre)}
+    <div class="champs-infos">${champ('temps', 'Temps', r.temps)}${champ('portions', 'Portions', r.portions)}
+      ${champ('cuisson', 'Cuisson', r.cuisson)}${champ('ustensiles', 'Ustensiles', r.ustensiles)}</div>
+    ${champ('etiquettes', 'Étiquettes (séparées par des virgules)', (r.etiquettes || []).join(', '))}
+    <label><span>Ingrédients : une ligne par ingrédient. « ## Sauce » commence un groupe.</span>
+      <textarea name="ingredients" rows="${Math.min(18, ings.split('\n').length + 2)}">${esc(ings)}</textarea></label>
+    <label><span>Étapes : une ligne par étape</span>
+      <textarea name="etapes" rows="${Math.min(14, (r.etapes || []).length * 2 + 2)}">${esc((r.etapes || []).join('\n'))}</textarea></label>
+    <label><span>Notes</span><textarea name="notes" rows="2">${esc(r.notes || '')}</textarea></label>
+  </form>`;
+}
+// « 1 ½ tasse de lait » → quantité « 1 ½ tasse », aliment « lait » (assez bon pour chercher et classer).
+const UNITES = /^(?:[\d\s.,½¼¾⅓⅔\/-]+)?\s*(?:\([^)]*\)\s*)?(?:c\. à (?:thé|soupe|table)|tasses?|ml|l|g|kg|lb|oz|gousses?|pincées?|boîtes?|pots?|sacs?|contenants?|paquets?|tranches?|bottes?)?\.?\s*(?:\([^)]*\)\s*)?(?:de |d['’])?/i;
+function lireIngredients(texte, anciens){
+  const groupes = [];
+  let g = {nom: '', ingredients: []};
+  for (const brut of texte.split('\n')){
+    const t = brut.replace(/^\s*[-•*]\s*/, '').trim();
+    if (!t) continue;
+    if (t.startsWith('##')){ if (g.ingredients.length || g.nom) groupes.push(g); g = {nom: t.replace(/^#+\s*/, ''), ingredients: []}; continue; }
+    const ancien = anciens.find(i => i.texte === t);      // pas changé : on garde ce que Gemini avait trouvé
+    if (ancien){ g.ingredients.push(ancien); continue; }
+    const quantite = (t.match(UNITES) || [''])[0].replace(/\s*(?:de|d['’])\s*$/i, '').trim(), aliment = t.slice((t.match(UNITES) || [''])[0].length).trim() || t;
+    g.ingredients.push({texte: t, aliment, quantite, rayon: rayonDe({t: aliment})});
+  }
+  if (g.ingredients.length || g.nom) groupes.push(g);
+  return groupes;
+}
+
 // Le contenu d'une recette (sert à l'écran ET à l'impression).
 function contenuRecette(r){
   const infos = [['Temps', r.temps], ['Portions', r.portions], ['Cuisson', r.cuisson], ['Ustensiles', r.ustensiles]].filter(([, v]) => v);
@@ -126,8 +166,10 @@ document.addEventListener('click', e => {
   const et = t.closest('[data-etiquette]');
   if (et){ etiquetteChoisie = etiquetteChoisie === et.dataset.etiquette ? '' : et.dataset.etiquette; recettes(); return; }
   const rec = t.closest('[data-recette]');
-  if (rec){ recetteOuverte = rec.dataset.recette; supprimerRecette = null; recettes(); $('zoneRecettes').scrollIntoView({block: 'nearest'}); return; }
-  if (t.closest('[data-fermer-recette]')){ recetteOuverte = null; recettes(); return; }
+  if (rec){ recetteOuverte = rec.dataset.recette; supprimerRecette = null; enModification = false; recettes(); $('zoneRecettes').scrollIntoView({block: 'nearest'}); return; }
+  if (t.closest('[data-fermer-recette]')){ recetteOuverte = null; enModification = false; recettes(); return; }
+  if (t.closest('[data-modifier-recette]')){ enModification = true; recettes(); return; }
+  if (t.closest('[data-annuler-recette]')){ enModification = false; recettes(); return; }
   if (t.closest('[data-imprimer]')){ imprimerRecette(); return; }
   const sup = t.closest('[data-supprimer-recette]');
   if (sup){
@@ -150,6 +192,17 @@ document.addEventListener('submit', e => {
     e.preventDefault();
     const texte = f.elements.texte.value.trim();
     if (texte) ajouterDepuis([{nom: 'Texte collé', texte}]);
+  }
+  if (f.matches('[data-modif-recette]')){
+    e.preventDefault();
+    const r = RECETTES.find(x => x.id === f.dataset.modifRecette), v = n => f.elements[n].value.trim();
+    if (!v('titre')) return;
+    Object.assign(r, {titre: v('titre'), temps: v('temps'), portions: v('portions'), cuisson: v('cuisson'), ustensiles: v('ustensiles'), notes: v('notes'),
+      etiquettes: v('etiquettes').split(',').map(x => x.trim().toLowerCase()).filter(Boolean),
+      groupes: lireIngredients(f.elements.ingredients.value, ingredientsDe(r)),
+      etapes: f.elements.etapes.value.split('\n').map(x => x.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean)});
+    enModification = false;
+    sauverRecette({modif: r}).catch(err => alerteRecette(err));
   }
   if (f.matches('[data-etiquettes-de]')){
     e.preventDefault();

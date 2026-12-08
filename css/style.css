@@ -310,3 +310,11 @@ form[data-form="taches"].pour-hugo .nb-etoiles{display:flex}
   body.imprime #impression{display:block;color:#000;font-size:12pt}
   #impression .corps-recette h4,#impression .infos-recette dt,#impression h5{color:#000}
 }
+.barre-fiche button{display:flex;align-items:center;gap:6px}
+.barre-fiche .ok{background:var(--ink);color:var(--bg);font-weight:700;margin-left:auto}
+.modif-recette{display:grid;gap:12px}
+.modif-recette label{display:grid;gap:4px}
+.modif-recette label > span{font-size:13px;color:var(--muted)}
+.modif-recette input,.modif-recette textarea{width:100%;box-sizing:border-box;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);color:var(--ink);font:inherit;font-size:16px}
+.modif-recette textarea{resize:vertical;line-height:1.4}
+.champs-infos{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
