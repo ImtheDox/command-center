@@ -74,12 +74,12 @@ const MOTS_RAYONS = [
   [/\bbio\b|biologique/, 'Section bio'],
   [/congel|surgel|creme glacee|\bglace\b|frites|pizza|popsicle/, 'Surgelés'],
   [/chips|chocolat|biscuit|bonbon|jujube|friandise|liqueur|boisson gazeuse|pepsi|coke|popcorn|mais souffle|croustille|collation|barre|gomme|cochonnerie|craquelin/, 'Collations'],
-  [/beurre d.arachide|lait de coco|thon|conserve|pates?\b|spaghetti|macaroni|riz|farine|sucre|cereale|gruau|soupe|sauce|ketchup|moutarde|mayo|huile|vinaigre|epice|\bsel\b|poivre\b|cafe|\bthe\b|noix|confiture|miel|sirop|haricot|lentille|pois chiche|bouillon|\beau\b/, 'Épicerie sèche et conserves'],
+  [/beurre d.arachide|lait de coco|thon|conserve|pates?\b|spaghetti|macaroni|coquilles? geantes?|lasagne|nouille|penne|fusilli|riz|farine|sucre|cereale|gruau|soupe|sauce|ketchup|moutarde|mayo|huile|vinaigre|epice|\bsel\b|poivre\b|cafe|\bthe\b|noix|confiture|miel|sirop|haricot|lentille|pois chiche|bouillon|\beau\b/, 'Épicerie sèche et conserves'],
   [/\bjus\b/, 'Produits laitiers et œufs'],   // avant les fruits : « jus d'orange » n'est pas une orange
   [/pomme|banane|orange|raisin|fraise|bleuet|framboise|citron|lime|poire|peche|melon|ananas|mangue|kiwi|avocat|tomate|concombre|laitue|salade|epinard|carotte|celeri|oignon|\bail\b|patate|brocoli|chou|poivron|champignon|courgette|zucchini|\bmais\b|fruit|legume|persil|coriandre|basilic/, 'Fruits et légumes'],
   [/pain|baguette|bagel|croissant|muffin|tortilla|pita|brioche|gateau/, 'Boulangerie'],
   [/poulet|boeuf|porc|jambon|bacon|saucisse|steak|viande|hache|dinde|saumon|poisson|crevette|cretons|pepperoni|tofu|proteine|charcuterie/, 'Viandes et protéines'],
-  [/\blait\b|creme|beurre|fromage|yogourt|yaourt|\boeufs?\b|margarine|cottage|lait d.amande|\bjus\b/, 'Produits laitiers et œufs'],
+  [/\blait\b|creme|beurre|fromage|yogourt|yaourt|\boeufs?\b|margarine|cottage|lait d.amande|mozzarella|ricotta|parmesan|cheddar|feta|\bjus\b/, 'Produits laitiers et œufs'],
   [/papier|essuie|savon|shampo|dentifrice|brosse|deodorant|detergent|lessive|\bsacs?\b|poubelle|couche|mouchoir|pile|ampoule|nettoyant|eponge|vaisselle|papeterie|crayon|cahier/, 'Papeterie et entretien']
 ];
 const sansAccents = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe');

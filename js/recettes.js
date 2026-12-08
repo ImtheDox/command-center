@@ -244,6 +244,31 @@ S'il y a plusieurs recettes, renvoie-les toutes. S'il n'y a aucune recette, renv
 - etapes : une étape par élément, sans numéro au début. Ignore les lignes qui ne font pas partie de la recette.
 - etiquettes : 1 à 3 parmi ${ETIQUETTES.join(', ')} selon l'ingrédient PRINCIPAL. N'utilise jamais « santé » ni « rapide ».`;
 
+/* Gemini ne renvoie pas toujours exactement la même forme : on la remet d'aplomb.
+   (ingrédients en simple texte, groupes absents, étapes en objets, etc.) */
+const enTexte = x => typeof x === 'string' ? x : x && (x.texte || x.text || x.description || x.etape || x.nom) || '';
+function nettoyerRecette(r){
+  r = r || {};
+  let groupes = r.groupes || r.groupes_ingredients || r.sections;
+  if (!Array.isArray(groupes)) groupes = [{nom: '', ingredients: r.ingredients || r['ingrédients'] || []}];
+  groupes = groupes.map(g => {
+    if (typeof g === 'string' || !Array.isArray(g.ingredients || g['ingrédients'] || g.items)) return null;
+    const lignes = (g.ingredients || g['ingrédients'] || g.items).map(i => typeof i === 'string' ? {texte: i} : i).filter(i => enTexte(i));
+    const ingredients = lignes.map(i => {
+      const texte = enTexte(i).trim(), devine = lireIngredients(texte, [])[0]?.ingredients[0] || {};
+      return {texte, aliment: i.aliment || devine.aliment || texte, quantite: i.quantite || devine.quantite || '',
+              rayon: ORDRE_RAYONS.includes(i.rayon) ? i.rayon : rayonDe({t: i.aliment || devine.aliment || texte})};
+    });
+    return {nom: enTexte(g.nom || g.titre || ''), ingredients};
+  }).filter(g => g && g.ingredients.length);
+  const etapes = (Array.isArray(r.etapes) ? r.etapes : Array.isArray(r['étapes']) ? r['étapes'] : String(r.etapes || r.instructions || '').split('\n'))
+    .map(e => enTexte(e).replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean);
+  const champ = n => typeof r[n] === 'string' ? r[n] : r[n] != null ? String(r[n]) : '';
+  return {titre: champ('titre') || champ('title'), portions: champ('portions'), temps: champ('temps'), cuisson: champ('cuisson'),
+          ustensiles: Array.isArray(r.ustensiles) ? r.ustensiles.join(', ') : champ('ustensiles'), notes: champ('notes'),
+          etiquettes: (Array.isArray(r.etiquettes) ? r.etiquettes : []).map(x => String(x).toLowerCase()), groupes, etapes};
+}
+
 async function lireAvecGemini(partie){
   const minuteur = new AbortController(), chrono = setTimeout(() => minuteur.abort(), 200000);   // jusqu'à 4 modèles essayés
   try {
@@ -252,8 +277,11 @@ async function lireAvecGemini(partie){
       contents: [{role: 'user', parts: [partie, {text: 'Transcris la ou les recettes.'}]}],
       generationConfig: {responseMimeType: 'application/json', responseSchema: SCHEMA_RECETTE}
     })});
-    const texte = (rep.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
-    return (JSON.parse(texte).recettes || []).filter(r => r.titre);
+    const texte = (rep.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('')
+      .replace(/^\s*```(?:json)?|```\s*$/g, '');
+    const lu = JSON.parse(texte);
+    const liste = Array.isArray(lu) ? lu : lu.recettes || (lu.titre ? [lu] : []);
+    return liste.map(nettoyerRecette).filter(r => r.titre);
   } catch (err) {
     if (err.name === 'AbortError') throw new Error('Gemini a mis trop de temps.');
     throw err;
@@ -290,8 +318,6 @@ async function ajouterDepuis(sources){
       const faits = [];
       for (const r of trouvees){
         if (RECETTES.some(x => normal(x.titre) === normal(r.titre))){ faits.push(`« ${r.titre} » est déjà dans le catalogue`); continue; }
-        r.groupes.forEach(g => g.ingredients.forEach(i => { if (!ORDRE_RAYONS.includes(i.rayon)) i.rayon = rayonDe({t: i.aliment}); }));
-        r.etiquettes = (r.etiquettes || []).map(x => x.toLowerCase());
         Object.assign(r, {id: crypto.randomUUID(), source: s.texte ? 'texte' : s.fichier.type === 'application/pdf' ? 'pdf' : 'photo', ajouteLe: new Date().toISOString()});
         await sauverRecette({ajout: r});
         faits.push(`« ${r.titre} » ajoutée`);
