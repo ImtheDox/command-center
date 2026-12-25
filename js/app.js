@@ -146,9 +146,22 @@ const TACHES = {
 const EPICERIE = [{t:'Pommes'}, {t:'Pain tranché'}, {t:'Fromage en grains'}, {t:'Céréales', fait:true}, {t:'Bananes'}];
 const COMMISSIONS = [
   {t:'Ramasser la prescription', ou:'Pharmacie'},
-  {t:'Acheter des ampoules', ou:'Quincaillerie'},
-  {t:'Retourner le colis', ou:'Bureau de poste'}
+  {t:'Nourriture à poules', ou:'Animaux'},
+  {t:'Papier d’emballage', ou:'Dollarama', fait:true},
+  {t:'Retourner le colis', ou:'Autres'}
 ];
+/* LES COMMISSIONS PAR CATÉGORIE.
+   Chaque catégorie est une liste Google Tasks (« Commission - Pharmacie ») : {id, nom}.
+   « Autres » est toujours affichée, à la fin. Sa liste Google se crée toute seule la première fois qu'on s'en sert. */
+const AUTRES = 'Autres';
+let magasins = [{nom:'Animaux'}, {nom:'Pharmacie'}, {nom:'Dollarama'}];
+const memeNom = (a, b) => sansAccents(String(a || '').trim()) === sansAccents(String(b || '').trim());
+const trouverMagasin = nom => magasins.find(m => memeNom(m.nom, nom));
+function categories(){
+  const autres = trouverMagasin(AUTRES);
+  return [...magasins.filter(m => m !== autres).map(m => m.nom), autres ? autres.nom : AUTRES];
+}
+const categorieDe = x => categories().find(c => memeNom(c, x.ou)) || categories().at(-1);
 // Météo fictive par thème (la vraie viendra d'Open-Meteo pour Montmagny).
 // Avant que la vraie météo arrive, on n'affiche rien d'inventé.
 const METEO = {t:'--', txt:'Chargement', icone:'nuage'};
@@ -160,7 +173,7 @@ const PHRASES = [
   // Une simple question : Gemini répond, sans rien changer aux listes.
   {dit:'Combien de tasses dans un litre?', reponse:'Un litre, c\u2019est environ 4 tasses.'},
   {dit:'Ajoute du lait à l’épicerie', liste:EPICERIE, item:{t:'Lait'}, ok:'Lait ajouté à l’épicerie.'},
-  {dit:'Rappelle-moi d’aller chez le nettoyeur', liste:COMMISSIONS, item:{t:'Chercher les vestons', ou:'Nettoyeur'}, ok:'Ajouté aux commissions.'},
+  {dit:'Rappelle-moi d’aller chez le nettoyeur', liste:COMMISSIONS, item:{t:'Chercher les vestons', ou:'Autres'}, ok:'Ajouté aux commissions.'},
   {dit:'Ajoute « pratiquer le piano » pour Hugo', liste:TACHES.hugo, item:{t:'Pratiquer le piano', ico:'musique', etoiles:2}, ok:'Ajouté aux tâches d’Hugo.', onglet:'hugo'},
   // Changer une tâche de personne : pas de bouton, on le demande à Gemini.
   {dit:'Cette semaine, c’est Hugo qui passe le balai', deplacer:{t:'Passer le balai', de:'con', vers:'hugo', etoiles:3}, ok:'« Passer le balai » est maintenant dans les tâches d’Hugo.', onglet:'hugo'}
@@ -230,16 +243,18 @@ function agenda(){
 }
 // Une ligne cochable, réutilisée par les tâches, l'épicerie et les commissions.
 let enEdition = null;   // la ligne qu'on est en train de modifier (crayon)
+const optionsCategories = choisie => categories().map(c => `<option${c === choisie ? ' selected' : ''}>${esc(c)}</option>`).join('');
 function ligne(x, i, liste, couleur){
   if (x === enEdition) return `<li><form class="edition-ligne" data-i="${i}" data-l="${liste}">
     <input name="t" value="${esc(x.t)}" aria-label="Texte">
     ${x.etoiles != null ? `<label class="nb-etoiles"><input name="etoiles" type="number" min="0" max="20" inputmode="numeric" value="${x.etoiles}" aria-label="Étoiles">${icone(MONNAIE.ico)}</label>` : ''}
+    ${liste === 'commissions' ? `<select name="categorie" aria-label="Catégorie">${optionsCategories(categorieDe(x))}</select>` : ''}
     <button class="ok">Enregistrer</button><button type="button" class="annuler" data-annuler>Annuler</button>
     <button type="button" class="supprimer" data-supprimer aria-label="Supprimer">${icone('poubelle')}</button></form></li>`;
   return `<li><button class="item ${x.fait?'done':''}" data-i="${i}" data-l="${liste}">
     <span class="cb">${icone('coche')}</span>
     ${liste === 'taches' ? `<span class="tuile" style="--c:${couleur}">${icone(iconePour(x))}</span>` : ''}
-    <span><span class="lbl">${esc(x.t)}</span>${x.ou?`<span class="where">${esc(x.ou)}</span>`:''}</span>
+    <span><span class="lbl">${esc(x.t)}</span></span>
     ${x.etoiles ? `<span class="gain">+${x.etoiles}${icone(MONNAIE.ico)}</span>` : ''}
     <span class="crayon-item" data-modifier title="Modifier">${icone('crayon')}</span>
     <span class="poignee-item" data-poignee title="Glisser pour déplacer">${icone('poignee')}</span></button></li>`;
@@ -272,6 +287,7 @@ document.addEventListener('submit', e => {
     const n = Math.max(0, parseInt(f.elements.etoiles.value, 10) || 0);
     x.etoiles = n;
   }
+  if (f.elements.categorie) changerCategorie(x, f.elements.categorie.value);
   enEdition = null;
   signaler('modif', f.dataset.l, x);   // prévient Google (voir js/google.js)
   tout();
@@ -353,33 +369,79 @@ function epicerie(){
     // Tous les rayons sont toujours affichés, même vides (on peut y glisser un aliment).
     const achetes = duRayon.filter(([x]) => x.fait).length;
     return `<li class="day${duRayon.length ? '' : ' vide'}" data-rayon="${r}"><span>${r}</span>`
-         + (achetes ? boutonVider(r, `Retirer ${achetes}`) : '') + `</li>`
+         + (achetes ? boutonVider('epicerie', r, `Retirer ${achetes}`) : '') + `</li>`
          + duRayon.map(([x, i]) => ligne(x, i, 'epicerie')).join('');
   }).join('');
   // En bas : retirer tout ce qui est barré, d'un coup.
   const total = EPICERIE.filter(x => x.fait).length;
   if (total) $('listeEpicerie').insertAdjacentHTML('beforeend',
-    `<li class="vider-tout">${boutonVider('*', total > 1 ? `Retirer les ${total} aliments barrés` : `Retirer l’aliment barré`)}</li>`);
+    `<li class="vider-tout">${boutonVider('epicerie', '*', total > 1 ? `Retirer les ${total} aliments barrés` : `Retirer l’aliment barré`)}</li>`);
 }
-/* Retirer les aliments barrés : 1er toucher = « Confirmer? », 2e toucher = on les enlève (aussi dans Google). */
-let viderConfirme = null;
-const boutonVider = (rayon, texte) =>
-  `<button class="vider${viderConfirme === rayon ? ' confirmer' : ''}" data-vider="${rayon}">${viderConfirme === rayon ? 'Confirmer?' : texte}</button>`;
+/* Retirer ce qui est barré (épicerie et commissions) : 1er toucher = « Confirmer? », 2e toucher = on l'enlève (aussi dans Google).
+   Un « groupe » = un rayon d'épicerie ou une catégorie de commissions ; « * » = tous. */
+const groupeDe = (liste, x) => liste === 'epicerie' ? rayonDe(x) : categorieDe(x);
+let viderConfirme = null;   // ex. « commissions:Pharmacie »
+const boutonVider = (liste, groupe, texte) => {
+  const confirme = viderConfirme === liste + ':' + groupe;
+  return `<button class="vider${confirme ? ' confirmer' : ''}" data-vider="${esc(groupe)}" data-vider-liste="${liste}">${confirme ? 'Confirmer?' : texte}</button>`;
+};
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-vider]');
   if (!b) return;
-  const rayon = b.dataset.vider;
-  if (viderConfirme !== rayon){
-    viderConfirme = rayon; epicerie();
-    setTimeout(() => { if (viderConfirme === rayon){ viderConfirme = null; epicerie(); } }, 4000);
+  const liste = b.dataset.viderListe, groupe = b.dataset.vider, cle = liste + ':' + groupe;
+  const redessiner = liste === 'epicerie' ? epicerie : commissions;
+  if (viderConfirme !== cle){
+    viderConfirme = cle; redessiner();
+    setTimeout(() => { if (viderConfirme === cle){ viderConfirme = null; redessiner(); } }, 4000);
     return;
   }
   viderConfirme = null;
-  const partis = EPICERIE.filter(x => x.fait && (rayon === '*' || rayonDe(x) === rayon));
-  partis.forEach(x => { EPICERIE.splice(EPICERIE.indexOf(x), 1); signaler('retrait', 'epicerie', x); });
+  const source = LISTES[liste]();
+  const partis = source.filter(x => x.fait && (groupe === '*' || groupeDe(liste, x) === groupe));
+  partis.forEach(x => { source.splice(source.indexOf(x), 1); signaler('retrait', liste, x); });
   tout();
 });
-function commissions(){ $('listeCommissions').innerHTML = COMMISSIONS.map((x,i) => ligne(x,i,'commissions')).join(''); }
+// Les commissions, une liste par catégorie. Le « + » d'une catégorie prépare l'ajout au bon endroit.
+function commissions(){
+  $('listeCommissions').innerHTML = categories().map(c => {
+    const dedans = COMMISSIONS.map((x, i) => [x, i]).filter(([x]) => categorieDe(x) === c);
+    const faites = dedans.filter(([x]) => x.fait).length;
+    return `<li class="day${dedans.length ? '' : ' vide'}" data-rayon="${esc(c)}"><span>${esc(c)}</span>`
+         + (faites ? boutonVider('commissions', c, `Retirer ${faites}`) : '')
+         + `<button class="plus-categorie" data-ajouter-dans="${esc(c)}" aria-label="Ajouter dans ${esc(c)}">${icone('plus')}</button></li>`
+         + dedans.map(([x, i]) => ligne(x, i, 'commissions')).join('');
+  }).join('');
+  const total = COMMISSIONS.filter(x => x.fait).length;
+  if (total) $('listeCommissions').insertAdjacentHTML('beforeend',
+    `<li class="vider-tout">${boutonVider('commissions', '*', total > 1 ? `Retirer les ${total} commissions faites` : 'Retirer la commission faite')}</li>`);
+  // Le menu du formulaire : on le refait seulement si les catégories ont changé (sinon il se fermerait tout seul).
+  const choix = $('magasin'), garde = choix.value || AUTRES, options = optionsCategories(categories().find(c => memeNom(c, garde)) || AUTRES);
+  if (choix.dataset.pour !== categories().join('|')){ choix.innerHTML = options; choix.dataset.pour = categories().join('|'); }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-ajouter-dans]');
+  if (!b) return;
+  $('magasin').value = b.dataset.ajouterDans;
+  document.querySelector('form[data-form="commissions"] input').focus();
+});
+// « Nouvelle catégorie » : le bouton ouvre un petit formulaire.
+$('btnCategorie').addEventListener('click', () => montrerCategorie($('ajoutCategorie').hidden));
+function montrerCategorie(ouvert){
+  $('ajoutCategorie').hidden = !ouvert; $('btnCategorie').setAttribute('aria-expanded', ouvert);
+  if (ouvert) $('nomCategorie').focus();
+}
+$('ajoutCategorie').addEventListener('submit', e => {
+  e.preventDefault();
+  const nom = $('nomCategorie').value.trim();
+  if (!nom) return;
+  if (!categories().some(c => memeNom(c, nom))){
+    const m = {nom};
+    magasins.push(m); signaler('categorie', 'commissions', m);   // crée la liste dans Google
+  }
+  commissions();
+  $('magasin').value = categories().find(c => memeNom(c, nom));   // prêt à y ajouter une commission
+  $('nomCategorie').value = ''; montrerCategorie(false);
+});
 function tout(){ banque = calculerBanque(); agenda(); taches(); epicerie(); commissions(); prix(); barre(); }
 
 /* =====================================================================
@@ -407,7 +469,8 @@ document.addEventListener('click', e => {
   }
 });
 /* Glisser une ligne (avec la poignée ⋮⋮) pour changer l'ordre.
-   Dans l'épicerie, la glisser sous un autre rayon la change de rayon. */
+   Dans l'épicerie, la glisser sous un autre rayon la change de rayon ;
+   dans les commissions, sous une autre catégorie, elle change de catégorie. */
 let vientDeGlisser = false;
 document.addEventListener('pointerdown', e => {
   const poignee = e.target.closest('[data-poignee]');
@@ -435,6 +498,10 @@ function glisserLigne(e, li){
   };
   addEventListener('pointermove', bouger); addEventListener('pointerup', lacher);
 }
+function changerCategorie(x, categorie){
+  if (categorie === categorieDe(x)) return;
+  x.ou = categorie; x.categorieChange = true;   // js/google.js la changera de liste
+}
 // On relit l'ordre à l'écran et on l'applique à la liste.
 function finirDeplacement(ul, li){
   const bouton = li.querySelector('.item'), liste = bouton.dataset.l, source = LISTES[liste]();
@@ -449,12 +516,14 @@ function finirDeplacement(ul, li){
       const nouveau = rayon || (ul.querySelector('.day') || {}).dataset.rayon;
       if (nouveau && nouveau !== rayonDe(x)){ x.rayon = nouveau; x.rayonChange = true; }
     }
+    if (x === deplace && liste === 'commissions') changerCategorie(x, rayon || categories()[0]);
     nouvelOrdre.push(x);
   }
   for (const x of source) if (!nouvelOrdre.includes(x)) nouvelOrdre.push(x);   // les tâches archivées restent
   const affiche = liste === 'epicerie' ? ORDRE_RAYONS.flatMap(r => source.filter(x => rayonDe(x) === r))
+                : liste === 'commissions' ? categories().flatMap(c => source.filter(x => categorieDe(x) === c))
                 : liste === 'taches' ? [...source.filter(x => !x.fait), ...source.filter(x => x.fait)] : source;
-  const pareil = nouvelOrdre.every((x, i) => x === affiche[i]) && !deplace.rayonChange;
+  const pareil = nouvelOrdre.every((x, i) => x === affiche[i]) && !deplace.rayonChange && !deplace.categorieChange;
   if (pareil) return tout();                  // rien n'a bougé : on ne dérange pas Google
   source.length = 0; source.push(...nouvelOrdre);
   signaler('deplacement', liste, deplace);   // prévient Google (voir js/google.js)
@@ -507,6 +576,7 @@ document.querySelectorAll('form.add[data-form]').forEach(f => f.addEventListener
   const x = {t};
   // Une tâche d'Hugo : le nombre d'étoiles choisi dans le petit champ (1 par défaut).
   if (f.dataset.form === 'taches' && ongletTaches === 'hugo') x.etoiles = Math.max(0, parseInt(f.querySelector('[name=etoiles]').value, 10) || 1);
+  if (f.dataset.form === 'commissions') x.ou = $('magasin').value;
   LISTES[f.dataset.form]().push(x); champ.value = '';
   if (f.elements.etoiles) f.elements.etoiles.value = 1;
   signaler('ajout', f.dataset.form, x);   // prévient Google (voir js/google.js)

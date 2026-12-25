@@ -27,10 +27,10 @@ function outils(){
     {name: 'ajouter_epicerie', description: 'Ajoute un ou plusieurs articles à la liste d’épicerie.',
      parameters: {type: 'object', required: ['articles'], properties: {
        articles: {type: 'array', items: {type: 'string'}, description: 'Chaque article, court, avec une majuscule.'}}}},
-    {name: 'ajouter_commission', description: 'Ajoute une commission à faire dans un magasin.',
+    {name: 'ajouter_commission', description: 'Ajoute une commission à faire (hors épicerie), dans la bonne catégorie.',
      parameters: {type: 'object', required: ['texte'], properties: {
        texte: {type: 'string'},
-       magasin: magasins.length ? {type: 'string', enum: magasins.map(m => m.nom), description: 'Le magasin le plus logique.'} : {type: 'string'}}}},
+       magasin: {type: 'string', enum: categories(), description: 'La catégorie la plus logique ; « Autres » si aucune ne convient.'}}}},
     {name: 'cocher', description: 'Marque comme fait un élément existant d’une liste.',
      parameters: {type: 'object', required: ['liste', 'texte'], properties: {
        liste: {type: 'string', enum: ['taches', 'epicerie', 'commissions']},
@@ -57,7 +57,7 @@ Tâches de Caro : ${enCours(TACHES.con)}
 Tâches d'Hugo : ${enCours(TACHES.hugo)}
 Épicerie : ${enCours(EPICERIE)}
 Commissions : ${enCours(COMMISSIONS)}
-Magasins des commissions : ${magasins.map(m => m.nom).join(', ') || 'aucun'}`;
+Catégories des commissions : ${categories().join(', ')}`;
 }
 
 /* ---------- Ce que fait chaque outil ---------- */
@@ -79,8 +79,8 @@ const FAIRE = {
     return `${articles.join(', ')} : ajouté à l’épicerie.`;
   },
   ajouter_commission({texte, magasin}){
-    const x = {t: texte, magasin}; COMMISSIONS.push(x); signaler('ajout', 'commissions', x);
-    return `« ${texte} » ajouté aux commissions${x.ou ? ' (' + x.ou + ')' : ''}.`;
+    const x = {t: texte}; x.ou = categorieDe({ou: magasin}); COMMISSIONS.push(x); signaler('ajout', 'commissions', x);
+    return `« ${texte} » ajouté aux commissions${' (' + x.ou + ')'}.`;
   },
   cocher({liste, texte, personne}){
     const l = liste === 'taches' ? TACHES[NOMS_GEMINI[personne] || ongletTaches] : liste === 'epicerie' ? EPICERIE : COMMISSIONS;

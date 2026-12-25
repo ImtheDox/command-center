@@ -217,6 +217,7 @@ footer{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wr
 .connexion{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px 32px 0;padding:10px 12px 10px 18px;border-radius:16px;background:var(--card);color:var(--muted);font-size:15px}
 .connexion[hidden]{display:none}
 .connexion .edit{background:var(--acc);color:#111;font-weight:600}
+.edition-ligne select{min-height:44px;font-size:16px;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:var(--soft);color:var(--ink)}
 #magasin{flex:0 0 auto;max-width:40%;border:1px solid var(--line);border-radius:12px;background:var(--soft);color:var(--ink);padding:0 10px}
 @media (max-width:700px){.connexion{margin:12px 14px 0}}
 
@@ -225,9 +226,9 @@ footer{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wr
 .gain + .poignee-item{margin-left:0}
 .poignee-item .i{width:18px;height:18px}
 .place-ligne{list-style:none;border:2px dashed var(--acc);border-radius:14px;margin:4px 0}
-#listeEpicerie .day{list-style:none;margin-top:12px}
-#listeEpicerie .day.vide{opacity:.45}
-#listeEpicerie .day{display:flex;align-items:center;justify-content:space-between;gap:8px}
+:is(#listeEpicerie,#listeCommissions) .day{list-style:none;margin-top:12px}
+:is(#listeEpicerie,#listeCommissions) .day.vide{opacity:.45}
+:is(#listeEpicerie,#listeCommissions) .day{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .vider{font:inherit;font-size:12px;font-weight:600;color:var(--muted);background:none;border:1px solid currentColor;border-radius:999px;padding:4px 10px;cursor:pointer}
 .vider.confirmer{color:#ffb4a8}
 .vider-tout{list-style:none;display:flex;justify-content:center;margin:14px 0 4px}
@@ -427,3 +428,11 @@ main{padding:10px 10px 100px}
 .archive-titre{min-height:36px;font-size:14px}
 .add input{min-height:40px}.add button{width:40px}
 @media (max-width:700px){ .gros .item{min-height:48px} }
+/* Commissions par catégorie */
+#listeCommissions .day>span{margin-right:auto}
+#listeCommissions .day.vide{opacity:1}#listeCommissions .day.vide>span{opacity:.5}
+.plus-categorie{display:grid;place-items:center;width:40px;height:40px;flex:none;border:0;background:none;color:var(--s-commissions);cursor:pointer}
+.plus-categorie .i{width:18px;height:18px}
+.nouvelle-categorie{display:flex;align-items:center;gap:6px;min-height:40px;margin-top:6px;padding:0 4px;border:0;background:none;color:var(--muted);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.nouvelle-categorie .i{width:16px;height:16px}
+.add[hidden]{display:none}
