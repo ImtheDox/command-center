@@ -436,3 +436,13 @@ main{padding:10px 10px 100px}
 .nouvelle-categorie{display:flex;align-items:center;gap:6px;min-height:40px;margin-top:6px;padding:0 4px;border:0;background:none;color:var(--muted);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .nouvelle-categorie .i{width:16px;height:16px}
 .add[hidden]{display:none}
+/* Bouton « Rafraîchir » : tablette seulement, à côté du micro */
+.rafraichir{display:none}
+@media (min-width:701px){
+  header{grid-template-columns:auto 1fr auto auto}
+  .rafraichir{display:grid;place-items:center;width:48px;height:48px;border:1px solid var(--line);border-radius:50%;background:none;color:var(--muted)}
+  .rafraichir.tourne .i{animation:tourne 1s linear infinite}
+  .rafraichir + .micwrap{margin-left:-8px}
+}
+@media (orientation:portrait) and (min-width:701px){header{grid-template-columns:1fr auto auto}}
+@keyframes tourne{to{transform:rotate(360deg)}}
