@@ -17,7 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
 
 <!-- Le look : couleurs, tailles, mise en page -->
-<link rel="stylesheet" href="css/style.css?v=36">
+<link rel="stylesheet" href="css/style.css?v=37">
 </head>
 <body>
 
@@ -28,6 +28,8 @@
     <div class="now"><span id="nowIcon"></span><div><b id="nowT"></b><small id="nowTxt"></small></div></div>
     <div class="fc" id="previsions" aria-label="Prévisions"></div>
   </div>
+  <!-- Tablette : recharge l'appli au complet (en mode application, le navigateur ne montre pas son bouton) -->
+  <button class="rafraichir" id="rafraichir" aria-label="Rafraîchir la page"><span data-ico="rafraichir"></span></button>
   <div class="micwrap">
     <div class="bubble" id="bulle" role="status" aria-live="polite"></div>
     <button class="mic" id="micro" aria-label="Appuyer pour parler à l'assistant" aria-pressed="false"><span data-ico="micro"></span></button>
@@ -101,13 +103,13 @@
 </footer>
 
 <!-- Le cerveau : tout ce qui bouge -->
-<script src="js/app.js?v=36"></script>
+<script src="js/app.js?v=37"></script>
 <!-- Le vrai agenda et les vraies listes (par le relais Cloudflare) -->
-<script src="js/google.js?v=36"></script>
+<script src="js/google.js?v=37"></script>
 <!-- Le catalogue de recettes (gardé dans le coffre du relais) -->
-<script src="js/recettes.js?v=36"></script>
+<script src="js/recettes.js?v=37"></script>
 <!-- L'assistant vocal (Gemini) -->
-<script src="js/assistant.js?v=36"></script>
+<script src="js/assistant.js?v=37"></script>
 
 <!-- Le « service worker » : garde une copie de l'appli pour qu'elle ouvre vite, même sans Internet -->
 <script>

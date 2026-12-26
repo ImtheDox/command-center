@@ -22,6 +22,7 @@ const ICONES = {
   deplacer: '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
   minuterie:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/>',
   x:        '<path d="M6 6l12 12M18 6L6 18"/>',
+  rafraichir:'<path d="M20 12a8 8 0 1 1-2.4-5.7L20 8.5M20 3.5v5h-5"/>',
   retour:   '<path d="M15 5l-7 7 7 7"/>',
   cell:     '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>',
   telephone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
@@ -704,6 +705,24 @@ function minuteries_(){
 }
 setInterval(minuteries_, 1000);   
 $('minuteries').addEventListener('click', e => { const b = e.target.closest('[data-arret]'); if (b){ MINUTERIES.splice(b.dataset.arret, 1); minuteries_(); } });
+
+/* Bouton « Rafraîchir » (tablette) : recharge toute la page, donc aussi la dernière version de l'appli.
+   Avant de partir, on laisse les changements en route se rendre à Google (10 secondes au maximum),
+   et on note les minuteries pour les repartir au même point après. */
+const CLE_MINUTERIES = 'cc-minuteries';
+$('rafraichir').addEventListener('click', async e => {
+  const bouton = e.currentTarget;
+  bouton.disabled = true; bouton.classList.add('tourne');
+  const limite = Date.now() + 10000;
+  while (enCours && Date.now() < limite) await new Promise(ok => setTimeout(ok, 100));   // enCours : voir js/google.js
+  try { sessionStorage.setItem(CLE_MINUTERIES, JSON.stringify(MINUTERIES)); } catch (err) {}
+  location.reload();
+});
+try {
+  MINUTERIES.push(...JSON.parse(sessionStorage.getItem(CLE_MINUTERIES) || '[]'));
+  sessionStorage.removeItem(CLE_MINUTERIES);
+  minuteries_();
+} catch (e) {}
 
 /* Micro : on appuie une fois et on parle. L'assistant détecte tout seul la fin
    de la phrase (un petit silence). On peut aussi réappuyer pour arrêter.
