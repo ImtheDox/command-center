@@ -22,7 +22,7 @@ const NOM_COMMISSION = /^commissions?\s*[-·:]\s*(.+)$/i;   // « Commission - P
 
 const RAFRAICHIR_MS = 2 * 60 * 1000;
 let enCours = 0;            // nombre de changements en route vers Google (on ne relit pas pendant ce temps)
-let magasins = [];          // les listes de commissions : [{id, nom}]
+let changements = 0;        // combien de changements depuis l'ouverture (pour repérer une lecture dépassée)
 
 /* ---------- Parler au relais ---------- */
 const session = () => localStorage.getItem('cc-session');
@@ -181,14 +181,35 @@ async function chargerEpicerie(problemes){
     remplacer(EPICERIE, epi ? await lireListe(EPICERIE_CHEZ, epi.id) : []);
   } catch (e) { problemes.push('épicerie'); }
 }
+// Les catégories = les listes « Commission - … » de Caro.
+async function lireMagasins(){
+  const listes = (await tasksDe(COMMISSIONS_CHEZ, 'users/@me/lists?maxResults=100')).items || [];
+  return listes.map(l => ({id: l.id, m: NOM_COMMISSION.exec(l.title.trim())}))
+               .filter(l => l.m).map(l => ({id: l.id, nom: l.m[1]}));
+}
+/* L'id de la liste Google d'une catégorie. Si elle n'existe pas encore, on la crée
+   (après avoir vérifié que l'autre téléphone ne vient pas de le faire). */
+function idMagasin(nom){
+  let mag = trouverMagasin(nom);
+  if (!mag) magasins.push(mag = {nom});
+  if (mag.id) return Promise.resolve(mag.id);
+  if (!mag.creation) mag.creation = (async () => {
+    try {
+      const existe = (await lireMagasins()).find(m => memeNom(m.nom, nom));
+      const l = existe || await tasksDe(COMMISSIONS_CHEZ, 'users/@me/lists', {method: 'POST', body: JSON.stringify({title: 'Commission - ' + nom})});
+      return mag.id = l.id;
+    } finally { delete mag.creation; }
+  })();
+  return mag.creation;
+}
 async function chargerCommissions(problemes){
+  const avant = changements;
   try {
-    const listes = (await tasksDe(COMMISSIONS_CHEZ, 'users/@me/lists?maxResults=100')).items || [];
-    magasins = listes.map(l => ({id: l.id, m: NOM_COMMISSION.exec(l.title.trim())}))
-                     .filter(l => l.m).map(l => ({id: l.id, nom: l.m[1]}));
-    const parMagasin = await Promise.all(magasins.map(mag => lireListe(COMMISSIONS_CHEZ, mag.id, {ou: mag.nom})));
+    const lus = await lireMagasins();
+    const parMagasin = await Promise.all(lus.map(mag => lireListe(COMMISSIONS_CHEZ, mag.id, {ou: mag.nom})));
+    if (changements !== avant) return;   // on a touché à quelque chose pendant la lecture : elle est dépassée
+    magasins = lus;
     remplacer(COMMISSIONS, parMagasin.flat());
-    choixMagasin();
   } catch (e) { problemes.push('commissions'); }
 }
 
@@ -232,7 +253,7 @@ function demarrerSansDemo(){
   for (const p of Object.keys(TACHES)) remplacer(TACHES[p], c ? c.TACHES[p] || [] : []);
   remplacer(EPICERIE, c ? c.EPICERIE : []);
   remplacer(COMMISSIONS, c ? c.COMMISSIONS : []);
-  if (c && c.magasins){ magasins = c.magasins; choixMagasin(); }
+  magasins = c && c.magasins || [];
   if (c && c.BANQUE_INFO) Object.assign(BANQUE_INFO, c.BANQUE_INFO);
   if (c && c.PRIX) remplacer(PRIX, c.PRIX);
   remplacer(ECHANGES, c && c.ECHANGES || []);
@@ -250,23 +271,34 @@ function destination(liste, x){
   if (liste === 'taches') return {p: x.pour || ongletTaches, listeId: '@default'};
   if (liste === 'epicerie') return {p: EPICERIE_CHEZ, listeId: idEpicerie || (EPICERIE.find(e => e.liste) || {}).liste};
   if (liste === 'commissions'){
-    const choix = document.getElementById('magasin');
-    const mag = magasins.find(m => m.nom.toLowerCase() === String(x.magasin || '').toLowerCase())
-             || magasins.find(m => m.id === (choix && choix.value)) || magasins[0];
-    if (mag) x.ou = mag.nom;
-    return {p: COMMISSIONS_CHEZ, listeId: mag && mag.id};
+    x.ou = categorieDe(x);          // catégorie inconnue : « Autres »
+    return {p: COMMISSIONS_CHEZ, listeId: (trouverMagasin(x.ou) || {}).id};
   }
 }
 async function envoyer(travail){
-  enCours++;
+  enCours++; changements++;
   try { await travail(); }
   catch (e) { afficherEtat('Pas pu envoyer à Google : ' + e.message); }
   finally { enCours--; }
 }
+// Retient qu'une ligne est en route vers Google : les gestes suivants sur elle attendent leur tour.
+function enRoute(x, promesse){
+  x.attente = promesse;
+  promesse.then(() => { if (x.attente === promesse) delete x.attente; });
+}
+// Change une commission de liste Google (nouvelle catégorie), sous la ligne qui la précède à l'écran.
+async function changerDeListe(x){
+  const vers = await idMagasin(x.ou), i = COMMISSIONS.indexOf(x);
+  const precedent = COMMISSIONS.slice(0, Math.max(0, i)).reverse().find(y => y.liste === vers && y.id && !y.attente);
+  const t = await tasksDe(x.qui, `lists/${x.liste}/tasks/${x.id}/move?destinationTasklist=${encodeURIComponent(vers)}`
+    + (precedent ? '&previous=' + precedent.id : ''), {method: 'POST'});
+  x.liste = vers; if (t.id) x.id = t.id;
+}
 function ecouteurGoogle(quoi, liste, x){
   if (!session()) return;           // mode démonstration : rien à envoyer
-  // Une ligne qu'on vient d'ajouter n'a pas encore son numéro Google : on attend qu'il arrive.
-  if (x && !x.id && x.attente && quoi !== 'ajout' && quoi !== 'banque'){
+  if (quoi === 'categorie'){ envoyer(() => idMagasin(x.nom)); return; }
+  // Une ligne qu'on vient d'ajouter (pas encore de numéro Google) ou de changer de liste : on attend qu'elle soit arrivée.
+  if (x && x.attente && quoi !== 'ajout' && quoi !== 'banque'){
     x.attente.then(() => { if (x.id) ecouteurGoogle(quoi, liste, x); });
     return;
   }
@@ -279,6 +311,11 @@ function ecouteurGoogle(quoi, liste, x){
       method: 'PATCH',
       body: JSON.stringify(x.fait ? {status: 'completed'} : {status: 'needsAction', completed: null})
     }));
+  }
+  if (quoi === 'deplacement' && x.id && x.categorieChange){
+    delete x.categorieChange;
+    enRoute(x, envoyer(() => changerDeListe(x)));
+    return;
   }
   if (quoi === 'deplacement' && x.id){
     const l = LISTES[liste](), i = l.indexOf(x);
@@ -301,40 +338,30 @@ function ecouteurGoogle(quoi, liste, x){
                                                   : (notes + `\n${x.etoiles} étoiles`).trim();
     }
     x.notes = notes;
-    envoyer(() => tasksDe(x.qui, `lists/${x.liste}/tasks/${x.id}`, {method: 'PATCH', body: JSON.stringify({title: x.t, notes})}));
+    const change = x.categorieChange; delete x.categorieChange;
+    enRoute(x, envoyer(async () => {
+      await tasksDe(x.qui, `lists/${x.liste}/tasks/${x.id}`, {method: 'PATCH', body: JSON.stringify({title: x.t, notes})});
+      if (change) await changerDeListe(x);
+    }));
   }
   if (quoi === 'retrait' && x.id){
     envoyer(() => tasksDe(x.qui, `lists/${x.liste}/tasks/${x.id}`, {method: 'DELETE'}));
   }
   if (quoi === 'ajout'){
     const {p, listeId} = destination(liste, x) || {};
-    if (!listeId){ afficherEtat('Liste introuvable dans Google Tasks (Épicerie ou Commission - …).'); return; }
+    if (!listeId && liste !== 'commissions'){ afficherEtat('Liste introuvable dans Google Tasks (Épicerie).'); return; }
     Object.assign(x, {qui: p, liste: listeId});
-    x.attente = envoyer(async () => {
+    enRoute(x, envoyer(async () => {
+      if (!x.liste) x.liste = await idMagasin(x.ou);   // une catégorie toute neuve : on crée sa liste d'abord
       const corps = {title: x.t};
       if (x.etoiles) corps.notes = `${x.etoiles} étoiles`;   // pour les tâches d'Hugo
       if (liste === 'epicerie' && x.rayon) corps.notes = x.notes = `Rayon : ${x.rayon}`;   // ex. ingrédients d'une recette
-      const t = await tasksDe(p, `lists/${listeId}/tasks`, {method: 'POST', body: JSON.stringify(corps)});
+      const t = await tasksDe(p, `lists/${x.liste}/tasks`, {method: 'POST', body: JSON.stringify(corps)});
       x.id = t.id;
-    });
+    }));
   }
 }
 ECOUTEURS.push(ecouteurGoogle);
-
-/* Commissions : un petit menu pour choisir le magasin de ce qu'on ajoute. */
-function choixMagasin(){
-  const form = document.querySelector('form[data-form="commissions"]');
-  let choix = document.getElementById('magasin');
-  if (!magasins.length){ if (choix) choix.remove(); return; }
-  if (!choix){
-    choix = document.createElement('select');
-    choix.id = 'magasin'; choix.setAttribute('aria-label', 'Magasin');
-    form.querySelector('input').after(choix);
-  }
-  const garde = choix.value;
-  choix.innerHTML = magasins.map(m => `<option value="${m.id}">${esc(m.nom)}</option>`).join('');
-  if (magasins.some(m => m.id === garde)) choix.value = garde;
-}
 
 /* ---------- Démarrage ---------- */
 afficherEtat();
